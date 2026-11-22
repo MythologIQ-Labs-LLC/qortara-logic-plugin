@@ -10,7 +10,7 @@ Qortara Logic helps an AI coding assistant understand a project, apply its gover
 
 ## Start here
 
-**Using Claude Code?** Install the plugin to get all five skills **and** the hosted MCP connection. **Using ChatGPT or another MCP-compatible client?** Connect to the hosted MCP; importing the five local skills is a separate, host-specific step.
+**Using Claude Code?** Install from this **custom GitHub-hosted marketplace**, not Anthropic's official directory. It provides five skills and a hosted MCP connection. **Using ChatGPT or another MCP-compatible client?** Connect to the hosted MCP; importing the five local skills is a separate, host-specific step.
 
 | Your AI host | Installation path | What you get |
 | --- | --- | --- |
@@ -19,13 +19,13 @@ Qortara Logic helps an AI coding assistant understand a project, apply its gover
 | **Codex CLI** | [Connect MCP and optionally install skills](#codex-cli-and-other-skill-aware-hosts) | Hosted MCP; optionally all five local skill instructions |
 | **Other clients** | [Connect an MCP-compatible host](#other-ai-clients) | Hosted tools if the host supports remote HTTP MCP and compatible OAuth; skill support varies |
 
-The public plugin is distributed from this GitHub repository. **Approval for a public ChatGPT or Claude directory listing is separate from installing from GitHub or connecting a custom MCP server.**
+**Directory status (November 2026):** Qortara Logic is **not submitted or listed** in Anthropic's official Claude plugin directory. This GitHub repository is a **self-hosted custom Claude Code marketplace source**, which users can register directly; that is not official directory publication. The public ChatGPT plugin is also a separate submission, not a directory listing provided by this repository.
 
-## Claude Code: install the plugin
+## Claude Code: install from GitHub (not Anthropic's directory)
 
 **Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime, hooks, or background server.
 
-**Option A: one-step install in a Claude Code session** (Claude Code 2.1.275 or later):
+**Option A: one-step install from this GitHub source in Claude Code** (Claude Code 2.1.275 or later):
 
 ```text
 /plugin install qortara-logic --marketplace MythologIQ-Labs-LLC/qortara-logic-plugin
@@ -33,7 +33,7 @@ The public plugin is distributed from this GitHub repository. **Approval for a p
 
 Review the plugin details, choose the installation scope, and install. Claude may prompt you to reload plugins.
 
-**Option B: add the marketplace first**, then install (also useful in older versions):
+**Option B: register the custom GitHub marketplace first**, then install (also useful in older versions):
 
 ```text
 /plugin marketplace add MythologIQ-Labs-LLC/qortara-logic-plugin
@@ -47,7 +47,7 @@ claude plugin marketplace add MythologIQ-Labs-LLC/qortara-logic-plugin
 claude plugin install qortara-logic@qortara-logic-plugin
 ```
 
-The marketplace name is **`qortara-logic-plugin`** and the plugin name is **`qortara-logic`**. Do not confuse this public hosted-only plugin with the separate native-engine development repository.
+This is the **self-hosted** marketplace `qortara-logic-plugin`, with plugin entry `qortara-logic`, **not** `claude-plugins-official`. You do not need to submit to Anthropic's directory to register a GitHub-hosted marketplace yourself. Do not confuse this hosted-only plugin with the separate native-engine development repository.
 
 ### Connect and verify
 
@@ -71,6 +71,14 @@ Alternatively, open **`/plugin` → Installed → Qortara Logic → Update now**
 **When is an update necessary?** Changes to the five locally installed skill instructions or Claude plugin metadata require a plugin update. **Backend-only** MCP tool or workflow changes become available after the backend is deployed and discovered through MCP; they do **not** require installing new skills. A GitHub merge alone does not deploy the backend.
 
 [Claude's official plugin instructions](https://code.claude.com/docs/en/discover-plugins)
+
+## ChatGPT demo v2: update the existing private plugin
+
+The **private ChatGPT demo** currently has internal plugin identity `qortara-logic-demo-v2`. To update that **existing** plugin, download [the demo-specific v0.2.1 ZIP](dist/qortara-logic-demo-v2-0.2.1.zip?raw=1) and use **Update** on `qortara-logic-demo-v2` in ChatGPT Plugin Creator. Its display name remains **Qortara Logic Demo**.
+
+This 21-file ZIP contains the five current public skills and ten references, plus the preserved OAuth/DCR MCP configuration at `https://api.qortara.com/mcp`. It is pinned to the public GitHub source at `983e74af`. It contains **no Claude marketplace file** or repository-root wrapper. The installed private demo v0.2.0 used shorter skill definitions; uploading the public `qortara-logic` archive cannot update its distinct `qortara-logic-demo-v2` identity.
+
+**Do not upload GitHub's green “Code → Download ZIP” archive.** That is an entire source repository with its own `.claude-plugin/marketplace.json`; it is not the ChatGPT demo plugin. Do not upload the demo ZIP when publishing the separate **public** `qortara-logic` product. A successful demo import is not proof of live MCP tool compatibility; complete OAuth and invoke `qortara_capabilities` afterward.
 
 ## ChatGPT: connect the MCP
 

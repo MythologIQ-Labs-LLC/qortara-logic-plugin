@@ -1,6 +1,6 @@
 {
   "name": "qortara-logic-plugin",
-  "description": "Official Qortara Logic distribution from MythologIQ Labs, LLC: the Claude Code plugin marketplace. The ChatGPT edition is distributed through the ChatGPT plugin directory.",
+  "description": "GitHub-hosted custom Claude Code marketplace for Qortara Logic. Not an Anthropic-curated directory listing or ChatGPT directory release.",
   "owner": {
     "name": "MythologIQ Labs, LLC",
     "url": "https://qortara.com"
