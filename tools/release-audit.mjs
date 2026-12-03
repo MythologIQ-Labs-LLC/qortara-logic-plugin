@@ -1,0 +1,145 @@
+// Inspect an exact Git tree, not mutable working-copy files. No network, install or publication.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const EXPECTED = new Set([
+  ".claude-plugin/marketplace.json",
+  ".claude-plugin/plugin.json",
+  ".github/workflows/public-skill-kit.yml",
+  ".mcp.json",
+  "CONNECT.md",
+  "LICENSE",
+  "README.md",
+  "SECURITY.md",
+  "agents/delivery-implementer.md",
+  "agents/delivery-planner.md",
+  "agents/evidence-reviewer.md",
+  "assets/qortara-logic.png",
+  "commands/governance-checkpoint.md",
+  "commands/parallel-delivery.md",
+  "hooks/compaction-context.mjs",
+  "hooks/completion-review.mjs",
+  "hooks/execution-evidence.mjs",
+  "hooks/hooks.json",
+  "hooks/session-context.mjs",
+  "hooks/write-review.mjs",
+  "references/branding.md",
+  "references/canonical-capability-surface.md",
+  "references/claude-native.md",
+  "references/claude-release-qualification.md",
+  "references/evaluator-applicability.md",
+  "references/evaluator-audit-verdict.md",
+  "references/evaluator-compliance.md",
+  "references/evaluator-evidence-integrity.md",
+  "references/evaluator-policy.md",
+  "references/evaluator-remediation.md",
+  "references/host-editions.md",
+  "references/host-repository-bridge.md",
+  "references/parallel-delivery.md",
+  "references/unified-system.md",
+  "skills/qortara-assure/SKILL.md",
+  "skills/qortara-deliver/SKILL.md",
+  "skills/qortara-govern/SKILL.md",
+  "skills/qortara-improve/SKILL.md",
+  "skills/qortara-orient/SKILL.md",
+  "tools/delivery-preflight.mjs",
+  "tools/delivery-preflight.test.mjs",
+  "tools/native-plugin.test.mjs",
+  "tools/plugin-contract.test.mjs",
+  "tools/release-audit.mjs",
+  "tools/release-audit.test.mjs",
+  "tools/skill-kit.mjs",
+  "tools/skill-kit.test.mjs"
+]);
+const SHA = /^[a-f0-9]{40}$/;
+const MAX_FILE = 2 * 1024 * 1024;
+const MAX_TOTAL = 8 * 1024 * 1024;
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
+const requireThat = (ok,code) => { if(!ok) throw new Error(code); };
+export function inspectEntries(entries) {
+  const seen=new Set();
+  let total=0;
+  for(const entry of entries){
+    requireThat(EXPECTED.has(entry.path),'unexpected-package-path');
+    requireThat(!seen.has(entry.path),'duplicate-package-path');
+    seen.add(entry.path);
+    requireThat(entry.mode==='100644' && entry.type==='blob' && SHA.test(entry.sha),'nonregular-package-entry');
+    requireThat(Number.isSafeInteger(entry.size)&&entry.size>=0&&entry.size<=MAX_FILE,'package-file-size');
+    total+=entry.size;
+    requireThat(total<=MAX_TOTAL,'package-total-size');
+  }
+  requireThat(seen.size===EXPECTED.size,'missing-package-path');
+  return total;
+}
+
+const hook=(file,...args)=>({type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/'+file,...args],timeout:5});
+const entry=(matcher,h)=>({...(matcher?{matcher}:{}),hooks:[h]});
+const expectedHooks={
+  SessionStart:[entry('startup|resume|clear|fork',hook('session-context.mjs')),entry('compact',hook('session-context.mjs','compact'))],
+  PreToolUse:[entry('Write|Edit|MultiEdit|NotebookEdit',hook('write-review.mjs'))],
+  PostToolUse:[entry('Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hook('execution-evidence.mjs','PostToolUse'))],
+  PostToolUseFailure:[entry('Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hook('execution-evidence.mjs','PostToolUseFailure'))],
+  TaskCompleted:[entry(null,hook('completion-review.mjs','TaskCompleted'))],
+  SubagentStop:[entry(null,hook('completion-review.mjs','SubagentStop'))],
+  Stop:[entry(null,hook('completion-review.mjs','Stop'))],
+  PreCompact:[entry('manual|auto',hook('compaction-context.mjs'))]
+};
+export function inspectConfig(read) {
+  const m=JSON.parse(read('.claude-plugin/plugin.json'));
+  const market=JSON.parse(read('.claude-plugin/marketplace.json'));
+  const mcp=JSON.parse(read('.mcp.json'));
+  const hooks=JSON.parse(read('hooks/hooks.json'));
+  const fields=['name','displayName','version','description','author','homepage','license','keywords','icon','engines','userConfig','privacyPolicyUrl'];
+  requireThat(same(Object.keys(m).sort(),fields.sort()),'unexpected-manifest-fields');
+  requireThat(m.name==='qortara-logic'&&/^0\.3\.0(?:-alpha\.[1-9][0-9]*)?$/.test(m.version),'plugin-identity-version');
+  requireThat(m.author?.name==='MythologIQ Labs, LLC'&&m.homepage==='https://qortara.com/logic/'&&m.license==='LicenseRef-Qortara-Logic-Plugin','publisher-identity');
+  requireThat(m.icon==='./assets/qortara-logic.png'&&m.privacyPolicyUrl==='https://qortara.com/legal/logic-privacy','listing-links');
+  requireThat(same(m.engines,{'claude-code':'>=2.1.323'}),'host-support-floor');
+  const settings={write_review:['off','advisory','confirm'],execution_evidence:['off','on'],completion_review:['off','on'],compaction_continuity:['off','on']};
+  requireThat(same(Object.keys(m.userConfig??{}).sort(),Object.keys(settings).sort()),'unexpected-options');
+  for(const [key,options] of Object.entries(settings)){
+    const v=m.userConfig[key];
+    requireThat(v.type==='string'&&v.default==='off'&&same(v.options,options),'unsafe-option-default');
+  }
+  requireThat(market.name==='qortara-logic-plugin'&&market.owner?.name===m.author.name&&market.plugins?.length===1,'marketplace-identity');
+  const p=market.plugins[0];
+  requireThat(p.name===m.name&&same(p.source,{source:'github',repo:'MythologIQ-Labs-LLC/qortara-logic-plugin'}),'marketplace-source');
+  requireThat(same(mcp,{mcpServers:{'qortara-logic':{type:'http',url:'https://api.qortara.com/mcp'}}}),'mcp-contract');
+  requireThat(same(hooks,{hooks:expectedHooks}),'hook-contract');
+  return {version:m.version,skills:5,agents:3,commands:2,hook_events:8,hook_registrations:9,mcp_servers:1};
+}
+function git(args,maxBuffer=MAX_FILE+65536) {
+  const result=spawnSync('git',args,{maxBuffer,timeout:15000,windowsHide:true});
+  requireThat(!result.error&&result.status===0,'git-read-failed');
+  return result.stdout;
+}
+export function audit(revision) {
+  requireThat(typeof revision==='string'&&SHA.test(revision),'full-commit-required');
+  const actual=git(['rev-parse','--verify',revision+'^{commit}']).toString('ascii').trim();
+  requireThat(actual===revision,'commit-identity-mismatch');
+  const tree=git(['rev-parse',revision+'^{tree}']).toString('ascii').trim();
+  const rows=git(['ls-tree','-r','-l','-z','--full-tree',revision]).toString('utf8').split('\0').filter(Boolean);
+  const entries=rows.map(row=>{
+    const m=/^([0-7]{6}) (\w+) ([a-f0-9]{40}) +(\d+|-)\t([^\t\r\n]+)$/.exec(row);
+    requireThat(m,'invalid-tree-entry');
+    return {mode:m[1],type:m[2],sha:m[3],size:Number(m[4]),path:m[5]};
+  });
+  const total=inspectEntries(entries);
+  const blobs=new Map();
+  const files=entries.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0).map(e=>{
+    const bytes=git(['cat-file','blob',e.sha]);
+    requireThat(bytes.length===e.size,'blob-size-mismatch');
+    blobs.set(e.path,bytes);
+    return {path:e.path,bytes:e.size,git_blob:e.sha,sha256:hash(bytes)};
+  });
+  const components=inspectConfig(p=>blobs.get(p).toString('utf8'));
+  return {schema:'qortara.claude.release-audit/v1',status:'source-inventory-passed',commit:revision,tree,components,total_bytes:total,files,
+    inventory_sha256:hash(Buffer.from(JSON.stringify(files))),native_host_qualified:false,portal_validated:false,publication_authorized:false};
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  try{requireThat(process.argv.length===3,'full-commit-required');console.log(JSON.stringify(audit(process.argv[2]),null,2));}
+  catch(e){console.error('release-audit: '+(e instanceof SyntaxError?'invalid-json':e.message));process.exitCode=2;}
+}

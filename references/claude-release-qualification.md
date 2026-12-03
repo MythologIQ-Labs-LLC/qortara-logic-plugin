@@ -1,0 +1,23 @@
+# Claude Code release qualification
+
+This is the Claude Code release lane. It does not build, alter, or publish the ChatGPT edition.
+
+## Reproducible source receipt
+
+Use Node.js 22+ and Git in an isolated checkout. Run:
+
+```sh
+node tools/release-audit.mjs "$(git rev-parse HEAD)" > /path/outside/repository/claude-source-receipt.json
+```
+
+The offline audit inventories the exact committed tree, checks reviewed paths and regular blob modes, file/total limits, declared publisher and plugin identity, hook registrations and command targets, off defaults, and the one authenticated MCP endpoint. It emits per-file Git object identities and SHA-256 digests and an ordered inventory digest. The output is not a signed attestation, secret scanner, archive proof, or actual host or portal result. The path allowlist must be reviewed when adding or removing files. It does not access the ChatGPT package, network, credentials, or working-copy data. Store receipts outside the submitted repository. Do not commit user logs, tokens, or local evidence folders.
+
+## Admission sequence
+
+1. Record exact candidate commit/tree, complete CI job receipts, actual installed host version and platform, and independently reviewed changes.
+2. Run Claude Code manifest and plugin validation on the exact checkout. Record CLI result, native discovery and upgrade/uninstall behavior. Verify first install without saved options, configured modes, denied and approved actions, compaction, worktree isolation, TaskCompleted, and supported authentication. Preserve predecessor results separately.
+3. Review each published component and its data/permission boundaries: local scripts and optional settings, explicit hosted tools, no automatic hosted hook evaluation, no independent approval guarantee. Qualify Claude Code-specific behavior; if a listing targets chat or Cowork, qualify the supported subset separately. Use applicable behavioral evaluations with synthetic data and approved usage budget.
+4. In the authenticated Anthropic directory portal, validate the public repository at the candidate ref where supported, verify the resolved commit and selected plugin root, and record security-scan and review outcomes. If the portal resolves another revision, do not attest that it reviewed the intended candidate. Review company publisher identity, connector association, listing text, privacy/support, and license. Do not submit or publish until authorized.
+5. Reconcile any packaging delta against the independently qualified host candidate. Confirm no unintended ChatGPT source/package changes and no backend deployment. For shared interface changes only, require separate connected-host compatibility receipts. Publish only the admitted artifact under its independently approved version.
+
+Reference: https://claude.com/resources/articles/build-plugins-for-claude and https://platform.claude.com/docs/en/manage-claude/plugins-api (API marketplace validation is distinct from directory publication).

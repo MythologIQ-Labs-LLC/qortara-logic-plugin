@@ -17,10 +17,19 @@ jobs:
         with:
           node-version: '24'
       - name: Exercise public skill install and integrity checks
-        run: node --test tools/skill-kit.test.mjs tools/plugin-contract.test.mjs tools/native-plugin.test.mjs tools/delivery-preflight.test.mjs
+        run: node --test tools/skill-kit.test.mjs tools/plugin-contract.test.mjs tools/native-plugin.test.mjs tools/delivery-preflight.test.mjs tools/release-audit.test.mjs
       - name: Check installer CLI and public source manifest
         shell: bash
         run: |
           node tools/skill-kit.mjs help
           node tools/skill-kit.mjs plan --root "$RUNNER_TEMP/qortara-skillkit" > "$RUNNER_TEMP/qortara-plan.json"
           node -e "const p=require(process.env.RUNNER_TEMP+'/qortara-plan.json'); if(p.files!==12||p.missing!==12||p.skills.length!==5) process.exit(1)"
+
+      - name: Record exact committed source inventory
+        shell: bash
+        run: node tools/release-audit.mjs "$(git rev-parse HEAD)" > "$RUNNER_TEMP/claude-source-receipt.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claude-source-receipt-${{ matrix.os }}
+          path: ${{ runner.temp }}/claude-source-receipt.json
+          if-no-files-found: error
