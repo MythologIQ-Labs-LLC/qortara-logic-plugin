@@ -20,7 +20,7 @@ The optional execution observation hooks parse a maximum of 256 KiB of host-even
 
 Optional completion review reads bounded host event input in memory and checks explicit completion marker and field presence. It emits fixed feedback only, never raw final messages, task subjects, identifiers or transcripts. It requests at most one corrective continuation per host-reported continuation sequence; it neither executes tests nor approves work. Off by default.
 
-The optional host-only parallel delivery preflight consumes bounded plan JSON via stdin and reports structural checks only. It performs no repository reads, writes, subprocesses, external requests or approvals. Native agent worktree isolation and permissions remain host-owned and must be verified before edits.
+The optional host-only parallel delivery preflight consumes bounded plan JSON via stdin. Plan mode performs structural checks without repository reads or subprocesses. Worktree verification mode resolves the supplied absolute roots and invokes local, read-only Git commands with bounded output and timeout to inspect repository identity, worktree registration and HEAD. It performs no repository writes, hosted requests or approvals; it returns a point-in-time observation, not a sandbox or lease. Native isolation, target containment and permissions remain host-owned. A denied or unavailable check stops the governed lane. No plugin setting grants additional host permissions.
 
 Optional hook settings are read from the host-exported option variables; missing values default to off. They are user preferences rather than a security boundary. Node.js 22+ must be present to run the scripts; missing Node produces host errors without establishing any gate.
 

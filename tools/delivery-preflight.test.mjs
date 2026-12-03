@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
-import { preflight } from './delivery-preflight.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { preflight, verifyWorktree } from './delivery-preflight.mjs';
 
 const lane=(id,paths,depends_on=[])=>({id,paths,depends_on,checks:['targeted check']});
 const sample=()=>({schema:1,mode:'standard',base_revision:'a'.repeat(40),profile_ref:null,authority_ref:'owner decision',
@@ -59,4 +62,33 @@ test('native isolated implementer and explicit host command are shipped',async()
   assert.match(await read('agents/delivery-implementer.md'),/actual HEAD/);
   assert.match(await read('commands/parallel-delivery.md'),/delivery-preflight\.mjs/);
   assert.match(await read('commands/parallel-delivery.md'),/structural preflight is not authority/);
+});
+
+test('actual Git worktree custody rejects parent fallback, stale HEAD and unrelated repositories',()=>{
+  const dir=mkdtempSync(path.join(os.tmpdir(),'qortara-lane-'));
+  const primary=path.join(dir,'primary'), lane=path.join(primary,'.claude','worktrees','lane'), other=path.join(dir,'other');
+  const g=(cwd,...args)=>{
+    const result=spawnSync('git',['-C',cwd,...args],{encoding:'utf8',timeout:10000});
+    assert.equal(result.status,0,result.stderr);return result.stdout.trim();
+  };
+  try{
+    mkdirSync(primary);g(primary,'init');g(primary,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-m','base');
+    const head=g(primary,'rev-parse','HEAD');
+    mkdirSync(path.dirname(lane),{recursive:true});g(primary,'worktree','add','--detach',lane,head);
+    const input={primary_root:primary,lane_root:lane,expected_head:head};
+    assert.equal(verifyWorktree(input).status,'worktree-observed');
+    assert.equal(verifyWorktree({...input,expected_head:'0'.repeat(40)}).code,'lane-head-mismatch');
+    assert.equal(verifyWorktree({...input,lane_root:primary}).code,'primary-is-not-lane');
+    mkdirSync(other);g(other,'init');g(other,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-m','base');
+    assert.equal(verifyWorktree({...input,lane_root:other}).code,'repository-mismatch');
+    g(primary,'worktree','remove',lane);
+    mkdirSync(lane,{recursive:true});
+    // Reproduce D5: the abandoned directory inherits the parent's exact HEAD.
+    assert.equal(g(lane,'rev-parse','HEAD'),head);
+    assert.equal(verifyWorktree(input).code,'lane-root-mismatch');
+    assert.equal(verifyWorktree({...input,lane_root:'relative'}).code,'invalid-worktree-request');
+    const script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
+    const output=spawnSync(process.execPath,[script,'--worktree'],{input:JSON.stringify(input),encoding:'utf8',timeout:10000});
+    assert.equal(output.status,2);assert.equal(JSON.parse(output.stdout).code,'lane-root-mismatch');
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });
