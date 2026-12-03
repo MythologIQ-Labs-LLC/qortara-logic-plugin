@@ -13,6 +13,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -27,9 +30,41 @@ jobs:
 
       - name: Record exact committed source inventory
         shell: bash
-        run: node tools/release-audit.mjs "$(git rev-parse HEAD)" > "$RUNNER_TEMP/claude-source-receipt.json"
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          node tools/release-audit.mjs "$CANDIDATE_SHA" > "$RUNNER_TEMP/claude-source-receipt.json"
       - uses: actions/upload-artifact@v4
         with:
           name: claude-source-receipt-${{ matrix.os }}
           path: ${{ runner.temp }}/claude-source-receipt.json
+          if-no-files-found: error
+
+  reconcile-source-receipts:
+    needs: offline-skill-kit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: claude-source-receipt-*
+          path: ${{ runner.temp }}/claude-source-receipts
+      - name: Recompute exact candidate and reconcile both platform receipts
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          node tools/release-audit.mjs --reconcile "$CANDIDATE_SHA" "$RUNNER_TEMP/claude-source-receipts/claude-source-receipt-ubuntu-latest/claude-source-receipt.json" "$RUNNER_TEMP/claude-source-receipts/claude-source-receipt-windows-latest/claude-source-receipt.json" > "$RUNNER_TEMP/claude-reconciled-receipt.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claude-reconciled-receipt
+          path: ${{ runner.temp }}/claude-reconciled-receipt.json
           if-no-files-found: error

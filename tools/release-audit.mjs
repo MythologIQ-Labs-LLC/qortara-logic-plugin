@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
 
 const EXPECTED = new Set([
   ".claude-plugin/marketplace.json",
@@ -112,7 +113,7 @@ export function inspectConfig(read) {
   return {version:m.version,skills:5,agents:3,commands:2,hook_events:8,hook_registrations:9,mcp_servers:1};
 }
 function git(args,maxBuffer=MAX_FILE+65536) {
-  const result=spawnSync('git',args,{maxBuffer,timeout:15000,windowsHide:true});
+  const result=spawnSync('git',['--no-replace-objects',...args],{maxBuffer,timeout:15000,windowsHide:true});
   requireThat(!result.error&&result.status===0,'git-read-failed');
   return result.stdout;
 }
@@ -132,6 +133,8 @@ export function audit(revision) {
   const files=entries.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0).map(e=>{
     const bytes=git(['cat-file','blob',e.sha]);
     requireThat(bytes.length===e.size,'blob-size-mismatch');
+    const gitHash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+    requireThat(gitHash===e.sha,'blob-identity-mismatch');
     blobs.set(e.path,bytes);
     return {path:e.path,bytes:e.size,git_blob:e.sha,sha256:hash(bytes)};
   });
@@ -139,7 +142,29 @@ export function audit(revision) {
   return {schema:'qortara.claude.release-audit/v1',status:'source-inventory-passed',commit:revision,tree,components,total_bytes:total,files,
     inventory_sha256:hash(Buffer.from(JSON.stringify(files))),native_host_qualified:false,portal_validated:false,publication_authorized:false};
 }
+// Recompute from the explicitly selected commit, never trust receipt claims alone.
+export function reconcile(revision, receipts) {
+  requireThat(Array.isArray(receipts)&&receipts.length===2,'two-platform-receipts-required');
+  const expected=audit(revision);
+  for(const [i,receipt] of receipts.entries()){
+    requireThat(receipt?.commit===revision,'receipt-commit-mismatch-'+i);
+    requireThat(receipt.tree===expected.tree,'receipt-tree-mismatch-'+i);
+    requireThat(same(receipt,expected),'receipt-content-mismatch-'+i);
+  }
+  return {...expected,status:'source-inventory-reconciled',receipt_count:2};
+}
+function readReceipt(file) {
+  const info=statSync(file);
+  requireThat(info.isFile()&&info.size<=256*1024,'invalid-receipt-file');
+  return JSON.parse(readFileSync(file,'utf8'));
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{requireThat(process.argv.length===3,'full-commit-required');console.log(JSON.stringify(audit(process.argv[2]),null,2));}
+  try{
+    const args=process.argv.slice(2);
+    const result=args[0]==='--reconcile' && args.length===4
+      ? reconcile(args[1],args.slice(2).map(readReceipt))
+      : (requireThat(args.length===1,'full-commit-required'),audit(args[0]));
+    console.log(JSON.stringify(result,null,2));
+  }
   catch(e){console.error('release-audit: '+(e instanceof SyntaxError?'invalid-json':e.message));process.exitCode=2;}
 }

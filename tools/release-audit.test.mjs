@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { audit, inspectEntries, inspectConfig } from './release-audit.mjs';
+import { audit, inspectEntries, inspectConfig, reconcile } from './release-audit.mjs';
 
 const rev=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -41,4 +41,26 @@ test('native manifest, hook and MCP changes need an explicit release review',()=
   assert.throws(()=>inspectConfig(mutate('.claude-plugin/plugin.json',o=>o.userConfig.write_review.default='confirm')),/unsafe-option-default/);
   assert.throws(()=>inspectConfig(mutate('.claude-plugin/plugin.json',o=>o.mcpServers={})),/unexpected-manifest-fields/);
   assert.throws(()=>inspectConfig(mutate('.claude-plugin/marketplace.json',o=>o.plugins[0].source.repo='different/repo')),/marketplace-source/);
+});
+
+test('cross-platform receipts must match the independently recomputed exact candidate',()=>{
+  const a=audit(rev), b=structuredClone(a);
+  const result=reconcile(rev,[a,b]);
+  assert.equal(result.status,'source-inventory-reconciled');
+  assert.equal(result.receipt_count,2);
+  assert.equal(result.publication_authorized,false);
+  assert.throws(()=>reconcile(rev,[a]),/two-platform-receipts-required/);
+  assert.throws(()=>reconcile(rev,[a,{...b,commit:'0'.repeat(40)}]),/receipt-commit-mismatch/);
+  assert.throws(()=>reconcile(rev,[a,{...b,tree:'0'.repeat(40)}]),/receipt-tree-mismatch/);
+  for(const mutate of [
+    x=>x.files[0].sha256='0'.repeat(64),
+    x=>x.files.pop(),
+    x=>x.inventory_sha256='0'.repeat(64),
+    x=>x.native_host_qualified=true,
+    x=>x.publication_authorized=true
+  ]){
+    const bad=structuredClone(b);mutate(bad);
+    assert.throws(()=>reconcile(rev,[a,bad]),/receipt-content-mismatch/);
+    assert.throws(()=>reconcile(rev,[bad,bad]),/receipt-content-mismatch/);
+  }
 });

@@ -12,6 +12,8 @@ node tools/release-audit.mjs "$(git rev-parse HEAD)" > /path/outside/repository/
 
 The offline audit inventories the exact committed tree, checks reviewed paths and regular blob modes, file/total limits, declared publisher and plugin identity, hook registrations and command targets, off defaults, and the one authenticated MCP endpoint. It emits per-file Git object identities and SHA-256 digests and an ordered inventory digest. The output is not a signed attestation, secret scanner, archive proof, or actual host or portal result. The path allowlist must be reviewed when adding or removing files. It does not access the ChatGPT package, network, credentials, or working-copy data. Store receipts outside the submitted repository. Do not commit user logs, tokens, or local evidence folders.
 
+CI checks out the exact PR head (or push commit), not the temporary merge ref. Each platform produces a source receipt; a separate job recomputes the inventory from the same Git commit and compares both complete receipts. Matching receipts are not independent approval or integration evidence. Requalify the final integrated commit/tree after admission; a PR-head receipt does not automatically cover a different merge commit. The auditor verifies Git blob identity as well as SHA-256. The CI receipt is not a signature.
+
 ## Admission sequence
 
 1. Record exact candidate commit/tree, complete CI job receipts, actual installed host version and platform, and independently reviewed changes.
