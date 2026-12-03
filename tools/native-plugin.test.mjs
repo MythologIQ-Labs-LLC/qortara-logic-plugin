@@ -22,7 +22,7 @@ test('native startup hook emits fixed advisory context without reflecting input'
 test('native roles remain scoped and single connector unchanged',async()=>{
   assert.deepEqual((await readdir(new URL('../agents/',import.meta.url))).sort(),['delivery-implementer.md','delivery-planner.md','evidence-reviewer.md']);
   for(const name of ['delivery-planner','evidence-reviewer']){
-    const s=await read('agents/'+name+'.md');
+    const s=(await read('agents/'+name+'.md')).replace(/\r\n/g,'\n');
     assert.match(s,/^---\nname: /); assert.match(s,/^tools: Read, Glob, Grep, ToolSearch, mcp__plugin_qortara-logic_qortara-logic__\*$/m);
     assert.doesNotMatch(s,/^permissionMode:/m);
   }
