@@ -1,7 +1,7 @@
 {
   "name": "qortara-logic",
   "displayName": "Qortara Logic",
-  "version": "0.3.0-alpha.3",
+  "version": "0.3.0-alpha.4",
   "description": "Plan and check AI-assisted software work against the rules and evidence you supply, using Qortara Logic's hosted, read-only evaluator. Results are informational; your own tools make any change.",
   "author": {
     "name": "MythologIQ Labs, LLC",
@@ -37,6 +37,16 @@
       "type": "string",
       "title": "Execution evidence reminders",
       "description": "Optional bounded summaries of native tool completion and failure events in Claude's context. No raw tool data, file writes or hosted requests.",
+      "options": [
+        "off",
+        "on"
+      ],
+      "default": "off"
+    },
+    "completion_review": {
+      "type": "string",
+      "title": "Scoped delivery completion review",
+      "description": "Optional structural review of explicitly marked Qortara delivery handoffs. No automated approval, hosted request or test execution.",
       "options": [
         "off",
         "on"

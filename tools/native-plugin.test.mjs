@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const read = rel => readFile(new URL('../'+rel, import.meta.url),'utf8');
 test('native startup hook emits fixed advisory context without reflecting input', async () => {
   const config=JSON.parse(await read('hooks/hooks.json'));
-  assert.deepEqual(Object.keys(config.hooks), ['SessionStart','PreToolUse','PostToolUse','PostToolUseFailure']);
+  assert.deepEqual(Object.keys(config.hooks), ['SessionStart','PreToolUse','PostToolUse','PostToolUseFailure','TaskCompleted','SubagentStop','Stop']);
   const hook=config.hooks.SessionStart[0].hooks[0];
   assert.equal(hook.command,'node');
   assert.deepEqual(hook.args,['${CLAUDE_PLUGIN_ROOT}/hooks/session-context.mjs']);
@@ -79,4 +79,39 @@ test('optional execution evidence is bounded and discloses only allowlisted host
   assert.match(interrupted.hookSpecificOutput.additionalContext,/reported interruption/);
   assert.doesNotMatch(interrupted.hookSpecificOutput.additionalContext,/duration_ms/);
   assert.deepEqual(run('Stop','on','{}'),{});
+});
+
+test('completion review is opt-in, scoped, structural and bounded against repeat continuation', async () => {
+  const manifest=JSON.parse(await read('.claude-plugin/plugin.json'));
+  const config=JSON.parse(await read('hooks/hooks.json'));
+  assert.equal(manifest.userConfig.completion_review.default,'off');
+  const script=fileURLToPath(new URL('../hooks/completion-review.mjs',import.meta.url));
+  const run=(event,mode,data)=>JSON.parse(execFileSync(process.execPath,[script,event,mode],{input:typeof data==='string'?data:JSON.stringify(data),encoding:'utf8',timeout:4000}));
+  const complete='QORTARA DELIVERY: COMPLETE\nRevision: abc123\nAcceptance: criteria reported\nVerification: test receipt reported\nReview: reviewer report\nBlockers: none';
+  for(const event of ['Stop','SubagentStop']){
+    const payload={hook_event_name:event,stop_hook_active:false,last_assistant_message:'QORTARA DELIVERY: COMPLETE\nRevision: abc123\nPRIVATE_CANARY',cwd:'SECRET_CANARY'};
+    assert.deepEqual(run(event,'off',payload),{});
+    assert.deepEqual(run(event,'on',{...payload,last_assistant_message:'Normal reply'}),{});
+    assert.deepEqual(run(event,'on',{...payload,last_assistant_message:'QORTARA DELIVERY: BLOCKED'}),{});
+    const blocked=run(event,'on',payload);
+    assert.equal(blocked.decision,'block');
+    assert.match(blocked.reason,/Acceptance, Verification, Review, Blockers/);
+    assert.doesNotMatch(JSON.stringify(blocked),/CANARY/);
+    assert.deepEqual(Object.keys(run(event,'on',{...payload,stop_hook_active:true})),['systemMessage']);
+    assert.deepEqual(Object.keys(run(event,'on',{...payload,stop_hook_active:undefined})),['systemMessage']);
+    assert.deepEqual(run(event,'on',{...payload,last_assistant_message:complete}),{});
+    assert.equal(run(event,'on',{...payload,last_assistant_message:complete.replace('Blockers: none','Blockers: CI failed')}).decision,'block');
+    assert.equal(run(event,'on',{...payload,last_assistant_message:complete.replace('Verification: test receipt reported','Verification: not run')}).decision,'block');
+    assert.equal(run(event,'on',{...payload,last_assistant_message:complete+'\nReview: duplicate'}).decision,'block');
+    assert.match(run(event,'on','x'.repeat(270000)).systemMessage,/oversized/);
+    assert.match(run(event,'on','{').systemMessage,/malformed/);
+  }
+  assert.deepEqual(run('TaskCompleted','on',{hook_event_name:'TaskCompleted',task_subject:'unrelated'}),{});
+  assert.match(run('TaskCompleted','on',{hook_event_name:'TaskCompleted',task_subject:'[QORTARA] PRIVATE_CANARY'}).systemMessage,/host-reported only/);
+  assert.doesNotMatch(JSON.stringify(run('TaskCompleted','on',{hook_event_name:'TaskCompleted',task_subject:'[QORTARA] PRIVATE_CANARY'})),/CANARY/);
+  for(const event of ['Stop','SubagentStop','TaskCompleted']){
+    assert.equal(config.hooks[event].length,1);
+    assert.equal(config.hooks[event][0].hooks[0].args[1],event);
+    assert.equal(config.hooks[event][0].hooks[0].args[2],'${user_config.completion_review}');
+  }
 });

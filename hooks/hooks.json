@@ -64,6 +64,54 @@
           }
         ]
       }
+    ],
+    "TaskCompleted": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/completion-review.mjs",
+              "TaskCompleted",
+              "${user_config.completion_review}"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/completion-review.mjs",
+              "SubagentStop",
+              "${user_config.completion_review}"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/completion-review.mjs",
+              "Stop",
+              "${user_config.completion_review}"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
