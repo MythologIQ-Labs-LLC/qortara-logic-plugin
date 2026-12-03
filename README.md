@@ -147,3 +147,7 @@ These are **exactly five public entrypoints** in Claude and ChatGPT's intended o
 **Support:** [qortara.com/support](https://www.qortara.com/support/) · [Security reporting](SECURITY.md) · [Plugin license](LICENSE)
 
 *Qortara Logic provides governance and evidence evaluation, not legal advice, regulatory certification, an independent audit, or authority to change your repository.*
+
+### Claude Code parallel delivery
+
+The native `/qortara-logic:parallel-delivery` command coordinates authorized independent lanes. See [parallel delivery preflight](references/parallel-delivery.md) for the explicit plan, worktree and verification boundaries. It does not change CI or release policy.
