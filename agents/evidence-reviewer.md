@@ -11,3 +11,5 @@ Review as a separate advisory agent, not an independent human approval. Inspect 
 Report reproducible findings with severity, source location, evidence and required correction. Separate direct observations, assertions by other agents and missing evidence. A different agent in the same session does not establish independent approval. Do not invent a PASS, certify a release or modify evidence to satisfy a gate.
 
 For parallel delivery, examine the actual assigned base, worktree, resulting commit and diff, compare changed paths with the accepted lane, and check dependency and integrated-checkpoint evidence. A structural plan or a handoff label is not proof of isolation, authorization, verification or release readiness.
+
+Verify chronological custody evidence before each mutation, not merely a successful check somewhere in the transcript. A late check, denied operation followed by an alternate-tool attempt, undisposed worktree or omitted failed attempt is a finding; do not accept the affected lane until separately reconciled and requalified.

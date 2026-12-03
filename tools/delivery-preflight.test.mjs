@@ -66,7 +66,7 @@ test('native isolated implementer and explicit host command are shipped',async()
 
 test('actual Git worktree custody rejects parent fallback, stale HEAD and unrelated repositories',()=>{
   const dir=mkdtempSync(path.join(os.tmpdir(),'qortara-lane-'));
-  const primary=path.join(dir,'primary'), lane=path.join(primary,'.claude','worktrees','lane'), other=path.join(dir,'other');
+  const primary=path.join(dir,'primary with spaces'), lane=path.join(primary,'.claude','worktrees','lane'), other=path.join(dir,'other');
   const g=(cwd,...args)=>{
     const result=spawnSync('git',['-C',cwd,...args],{encoding:'utf8',timeout:10000});
     assert.equal(result.status,0,result.stderr);return result.stdout.trim();
@@ -77,6 +77,12 @@ test('actual Git worktree custody rejects parent fallback, stale HEAD and unrela
     mkdirSync(path.dirname(lane),{recursive:true});g(primary,'worktree','add','--detach',lane,head);
     const input={primary_root:primary,lane_root:lane,expected_head:head};
     assert.equal(verifyWorktree(input).status,'worktree-observed');
+    const script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
+    const direct=(...args)=>spawnSync(process.execPath,[script,'--worktree-args',...args],{stdio:['ignore','pipe','pipe'],encoding:'utf8',timeout:10000});
+    const live=direct(primary,lane,head);assert.equal(live.status,0);assert.deepEqual(JSON.parse(live.stdout),verifyWorktree(input));
+    for(const [args,code] of [[[primary,lane,'0'.repeat(40)],'lane-head-mismatch'],[[primary,primary,head],'primary-is-not-lane'],[[primary,'relative',head],'invalid-worktree-request'],[[primary,lane],'invalid-command'],[[primary,lane,head,'extra'],'invalid-command']]){
+      const out=direct(...args);assert.equal(out.status,2);assert.equal(JSON.parse(out.stdout).code,code);assert.ok(!out.stdout.includes(primary));
+    }
     assert.equal(verifyWorktree({...input,expected_head:'0'.repeat(40)}).code,'lane-head-mismatch');
     assert.equal(verifyWorktree({...input,lane_root:primary}).code,'primary-is-not-lane');
     mkdirSync(other);g(other,'init');g(other,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-m','base');
@@ -87,7 +93,7 @@ test('actual Git worktree custody rejects parent fallback, stale HEAD and unrela
     assert.equal(g(lane,'rev-parse','HEAD'),head);
     assert.equal(verifyWorktree(input).code,'lane-root-mismatch');
     assert.equal(verifyWorktree({...input,lane_root:'relative'}).code,'invalid-worktree-request');
-    const script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
+    const stale=direct(primary,lane,head);assert.equal(stale.status,2);assert.equal(JSON.parse(stale.stdout).code,'lane-root-mismatch');
     const output=spawnSync(process.execPath,[script,'--worktree'],{input:JSON.stringify(input),encoding:'utf8',timeout:10000});
     assert.equal(output.status,2);assert.equal(JSON.parse(output.stdout).code,'lane-root-mismatch');
   }finally{rmSync(dir,{recursive:true,force:true});}
@@ -285,4 +291,22 @@ test('trial CLI preserves private run identifiers and blocks unknown usage',()=>
   const ok=run('--compare-trial',x);assert.equal(ok.status,0);assert.doesNotMatch(ok.stdout,/private-canary/);
   x.pairs[0].baseline.runs[0].usage=usage(0);
   const bad=run('--compare-trial',x);assert.equal(bad.status,2);assert.equal(JSON.parse(bad.stdout).code,'missing-trial-usage');
+});
+
+
+test('native write lanes use a single direct command and common fail-closed recovery rules',async()=>{
+  const read=rel=>readFile(new URL('../'+rel,import.meta.url),'utf8');
+  const implementer=await read('agents/delivery-implementer.md'),command=await read('commands/parallel-delivery.md');
+  for(const body of [implementer,command]){
+    assert.match(body,/--worktree-args "<absolute-primary-root>" "<absolute-lane-root>" "<full-assigned-checkpoint>"/);
+    assert.match(body,/before every|before each/i);
+    assert.match(body,/late check/i);
+    assert.match(body,/separate/i);
+  }
+  assert.match(implementer,/no scratch file, pipeline, redirect, heredoc/i);
+  assert.match(implementer,/permission denial or declined approval stops the affected lane/i);
+  assert.match(command,/same recovery rules to standard and adaptive delivery/);
+  assert.match(command,/no automatic retry or alternate tool, shell, agent or encoding/);
+  assert.match(command,/continue genuinely independent ready lanes/i);
+  assert.match(await read('agents/evidence-reviewer.md'),/chronological custody evidence/);
 });

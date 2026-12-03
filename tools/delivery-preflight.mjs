@@ -280,6 +280,15 @@ export function compareRoutingTrial(input){
 }
 
 async function main() {
+  const args=process.argv.slice(2);
+  // Direct argument mode avoids scratch-file writes, pipes and shell redirection.
+  // Same read-only point-in-time verifier; no new authority or execution path.
+  if(args[0]==='--worktree-args'){
+    const result=args.length===4?verifyWorktree({primary_root:args[1],lane_root:args[2],expected_head:args[3]}):fail('invalid-command');
+    console.log(JSON.stringify(result));
+    if(result.status!=='worktree-observed')process.exitCode=2;
+    return;
+  }
   const chunks=[]; let size=0;
   for await(const chunk of process.stdin) {
     size+=chunk.length;
@@ -289,7 +298,6 @@ async function main() {
   let result;
   try {
     const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    const args=process.argv.slice(2);
     result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):args.length===1&&args[0]==='--reconcile-routing'?reconcileRouting(input):args.length===1&&args[0]==='--plan-trial'?planRoutingTrial(input):args.length===1&&args[0]==='--compare-trial'?compareRoutingTrial(input):fail('invalid-command');
   }
   catch {result=fail('malformed-input');}
