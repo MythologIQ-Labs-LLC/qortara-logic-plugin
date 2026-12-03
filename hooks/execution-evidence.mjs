@@ -1,5 +1,6 @@
 // Bounded host-event context. No persistent storage or external requests.
-const [event, mode] = process.argv.slice(2);
+const event = process.argv[2];
+const mode = process.env.CLAUDE_PLUGIN_OPTION_EXECUTION_EVIDENCE ?? 'off';
 const events = new Set(['PostToolUse','PostToolUseFailure']);
 const tools = new Set(['Bash','PowerShell','Write','Edit','MultiEdit','NotebookEdit']);
 const MAX_BYTES = 256 * 1024;

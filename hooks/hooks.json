@@ -23,8 +23,7 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/write-review.mjs",
-              "${user_config.write_review}"
+              "${CLAUDE_PLUGIN_ROOT}/hooks/write-review.mjs"
             ],
             "timeout": 5
           }
@@ -40,8 +39,7 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/execution-evidence.mjs",
-              "PostToolUse",
-              "${user_config.execution_evidence}"
+              "PostToolUse"
             ],
             "timeout": 5
           }
@@ -57,8 +55,7 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/execution-evidence.mjs",
-              "PostToolUseFailure",
-              "${user_config.execution_evidence}"
+              "PostToolUseFailure"
             ],
             "timeout": 5
           }
@@ -73,8 +70,7 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/completion-review.mjs",
-              "TaskCompleted",
-              "${user_config.completion_review}"
+              "TaskCompleted"
             ],
             "timeout": 5
           }
@@ -89,8 +85,7 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/completion-review.mjs",
-              "SubagentStop",
-              "${user_config.completion_review}"
+              "SubagentStop"
             ],
             "timeout": 5
           }
@@ -105,8 +100,7 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/completion-review.mjs",
-              "Stop",
-              "${user_config.completion_review}"
+              "Stop"
             ],
             "timeout": 5
           }

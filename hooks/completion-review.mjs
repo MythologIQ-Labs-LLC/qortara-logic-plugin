@@ -1,5 +1,6 @@
 // Structural handoff review, not evidence authentication or canonical enforcement.
-const [event, mode] = process.argv.slice(2);
+const event = process.argv[2];
+const mode = process.env.CLAUDE_PLUGIN_OPTION_COMPLETION_REVIEW ?? 'off';
 const allowed = new Set(['TaskCompleted','SubagentStop','Stop']);
 const MAX_BYTES = 256 * 1024;
 const labels = ['Revision','Acceptance','Verification','Review','Blockers'];

@@ -37,9 +37,9 @@ test('optional write review is scoped, never grants permission and does not refl
   assert.equal(manifest.userConfig.write_review.default,'off');
   const entry=config.hooks.PreToolUse[0];
   assert.equal(entry.matcher,'Write|Edit|MultiEdit|NotebookEdit');
-  assert.deepEqual(entry.hooks,[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/write-review.mjs','${user_config.write_review}'],timeout:5}]);
+  assert.deepEqual(entry.hooks,[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/write-review.mjs'],timeout:5}]);
   const script=fileURLToPath(new URL('../hooks/write-review.mjs',import.meta.url));
-  const run=(mode,input='')=>JSON.parse(execFileSync(process.execPath,[script,mode],{input,encoding:'utf8',timeout:4000}));
+  const run=(mode,input='')=>JSON.parse(execFileSync(process.execPath,[script],{env:optionEnv('WRITE_REVIEW',mode),input,encoding:'utf8',timeout:4000}));
   assert.deepEqual(run('off'),{});
   assert.deepEqual(run(''),{});
   const advisory=run('advisory').hookSpecificOutput;
@@ -59,9 +59,9 @@ test('optional execution evidence is bounded and discloses only allowlisted host
   const config=JSON.parse(await read('hooks/hooks.json'));
   assert.equal(manifest.userConfig.execution_evidence.default,'off');
   const script=fileURLToPath(new URL('../hooks/execution-evidence.mjs',import.meta.url));
-  const run=(event,mode,input)=>JSON.parse(execFileSync(process.execPath,[script,event,mode],{input,encoding:'utf8',timeout:4000}));
+  const run=(event,mode,input)=>JSON.parse(execFileSync(process.execPath,[script,event],{env:optionEnv('EXECUTION_EVIDENCE',mode),input,encoding:'utf8',timeout:4000}));
   for(const event of ['PostToolUse','PostToolUseFailure']){
-    assert.deepEqual(config.hooks[event],[{matcher:'Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hooks:[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/execution-evidence.mjs',event,'${user_config.execution_evidence}'],timeout:5}]}]);
+    assert.deepEqual(config.hooks[event],[{matcher:'Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hooks:[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/execution-evidence.mjs',event],timeout:5}]}]);
     const data={hook_event_name:event,tool_name:'Bash',duration_ms:17,session_id:'SESSION_CANARY',cwd:'PATH_CANARY',tool_input:{command:'COMMAND_CANARY'},tool_response:'OUTPUT_CANARY',error:'ERROR_CANARY'};
     assert.deepEqual(run(event,'off',JSON.stringify(data)),{});
     const observation=run(event,'on',JSON.stringify(data));
@@ -86,7 +86,7 @@ test('completion review is opt-in, scoped, structural and bounded against repeat
   const config=JSON.parse(await read('hooks/hooks.json'));
   assert.equal(manifest.userConfig.completion_review.default,'off');
   const script=fileURLToPath(new URL('../hooks/completion-review.mjs',import.meta.url));
-  const run=(event,mode,data)=>JSON.parse(execFileSync(process.execPath,[script,event,mode],{input:typeof data==='string'?data:JSON.stringify(data),encoding:'utf8',timeout:4000}));
+  const run=(event,mode,data)=>JSON.parse(execFileSync(process.execPath,[script,event],{env:optionEnv('COMPLETION_REVIEW',mode),input:typeof data==='string'?data:JSON.stringify(data),encoding:'utf8',timeout:4000}));
   const complete='QORTARA DELIVERY: COMPLETE\nRevision: abc123\nAcceptance: criteria reported\nVerification: test receipt reported\nReview: reviewer report\nBlockers: none';
   for(const event of ['Stop','SubagentStop']){
     const payload={hook_event_name:event,stop_hook_active:false,last_assistant_message:'QORTARA DELIVERY: COMPLETE\nRevision: abc123\nPRIVATE_CANARY',cwd:'SECRET_CANARY'};
@@ -112,6 +112,31 @@ test('completion review is opt-in, scoped, structural and bounded against repeat
   for(const event of ['Stop','SubagentStop','TaskCompleted']){
     assert.equal(config.hooks[event].length,1);
     assert.equal(config.hooks[event][0].hooks[0].args[1],event);
-    assert.equal(config.hooks[event][0].hooks[0].args[2],'${user_config.completion_review}');
+    assert.equal(config.hooks[event][0].hooks[0].args.length,2);
+  }
+});
+
+function optionEnv(key,mode) {
+  const name='CLAUDE_PLUGIN_OPTION_'+key;
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>k.toUpperCase()!==name));
+  if(mode!==undefined)env[name]=mode;
+  return env;
+}
+
+test('fresh install: optional hooks do not interpolate unset settings and default to off', async()=>{
+  const cfg=JSON.parse(await read('hooks/hooks.json'));
+  assert.doesNotMatch(JSON.stringify(cfg),/\$\{user_config\./);
+  for(const [key,event,file,input] of [
+    ['WRITE_REVIEW',null,'write-review.mjs',{}],
+    ['EXECUTION_EVIDENCE','PostToolUse','execution-evidence.mjs',{hook_event_name:'PostToolUse',tool_name:'Bash'}],
+    ['EXECUTION_EVIDENCE','PostToolUseFailure','execution-evidence.mjs',{hook_event_name:'PostToolUseFailure',tool_name:'Bash'}],
+    ['COMPLETION_REVIEW','Stop','completion-review.mjs',{hook_event_name:'Stop',stop_hook_active:false,last_assistant_message:'QORTARA DELIVERY: COMPLETE'}],
+    ['COMPLETION_REVIEW','SubagentStop','completion-review.mjs',{hook_event_name:'SubagentStop',stop_hook_active:false,last_assistant_message:'QORTARA DELIVERY: COMPLETE'}],
+    ['COMPLETION_REVIEW','TaskCompleted','completion-review.mjs',{hook_event_name:'TaskCompleted',task_subject:'[QORTARA] task'}]
+  ]){
+    const script=fileURLToPath(new URL('../hooks/'+file,import.meta.url));
+    const args=event?[script,event]:[script];
+    const out=execFileSync(process.execPath,args,{env:optionEnv(key,undefined),input:JSON.stringify(input),encoding:'utf8',timeout:4000});
+    assert.deepEqual(JSON.parse(out),{});
   }
 });

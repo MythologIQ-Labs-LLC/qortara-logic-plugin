@@ -1,5 +1,5 @@
 // Optional host-native file-write review; does not consume or forward hook input.
-const mode = process.argv[2];
+const mode = process.env.CLAUDE_PLUGIN_OPTION_WRITE_REVIEW ?? 'off';
 const context = 'Qortara file-change review: verify the authorized scope and applicable repository rules before editing. This is a local reminder, not a canonical policy verdict.';
 if (mode === 'advisory' || mode === 'confirm') {
   const output = {hookEventName:'PreToolUse',additionalContext:context};
