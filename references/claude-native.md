@@ -29,3 +29,5 @@ Optional (off by default) Governance continuity during context compaction suppli
 ## Explicit hosted checkpoint
 
 Use `/qortara-logic:governance-checkpoint` for a user-requested evaluation with the existing authenticated MCP. No automatic hosted evaluation is registered. See [host edition and release custody](host-editions.md) for the shared contract and independent release boundaries.
+
+For parallel delivery, the preflight format is inline in the command. The executable helper may require explicit plugin-directory access in restricted host sessions; stop on denial. Live worktree identity is checked before edits, including Git top level and registration, not HEAD alone. Never resume a completed or removed worktree agent.

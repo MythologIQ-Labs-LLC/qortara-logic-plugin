@@ -1,6 +1,8 @@
 // Local structural preflight for host-managed delivery lanes. Not an authority or state store.
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 
 const MAX_BYTES = 256 * 1024;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
@@ -58,6 +60,37 @@ export function preflight(plan) {
   return {status:'structurally-valid',base_revision:plan.base_revision,mode:plan.mode,dependency_waves:waves,
     authority_verified:false,profile_verified:false,dispatch_authorized:false,checks_deferred:0};
 }
+// Point-in-time host check, not a sandbox or a lease. No filesystem writes.
+function git(cwd,args) {
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.toUpperCase().startsWith('GIT_')));
+  const result=spawnSync('git',['--no-replace-objects','-C',cwd,...args],{env,encoding:'utf8',maxBuffer:1024*1024,timeout:5000,windowsHide:true});
+  if(result.error||result.status!==0)throw Error('git-read-failed');
+  return result.stdout;
+}
+const canonical=p=>realpathSync.native(p);
+const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+export function verifyWorktree(input) {
+  if(!hasKeys(input,['primary_root','lane_root','expected_head'])||![input.primary_root,input.lane_root].every(p=>typeof p==='string'&&p.length<=4096&&path.isAbsolute(p))||typeof input.expected_head!=='string'||!SHA.test(input.expected_head))return fail('invalid-worktree-request');
+  try {
+    const primary=canonical(input.primary_root), lane=canonical(input.lane_root);
+    if(equal(primary,lane))return fail('primary-is-not-lane');
+    if(!equal(canonical(git(primary,['rev-parse','--show-toplevel']).trim()),primary))return fail('primary-root-mismatch');
+    if(!equal(canonical(git(lane,['rev-parse','--show-toplevel']).trim()),lane))return fail('lane-root-mismatch');
+    const common=cwd=>canonical(git(cwd,['rev-parse','--path-format=absolute','--git-common-dir']).trim());
+    if(!equal(common(primary),common(lane)))return fail('repository-mismatch');
+    const records=git(primary,['worktree','list','--porcelain','-z']).split('\0\0').map(r=>r.split('\0'));
+    const matching=records.filter(fields=>{
+      const p=fields.find(f=>f.startsWith('worktree '));
+      if(!p)return false;
+      try{return equal(canonical(p.slice(9)),lane);}catch{return false;}
+    });
+    if(matching.length!==1||matching[0].some(f=>f==='bare'||f.startsWith('prunable')))return fail('lane-not-registered');
+    const primaryEntry=records[0]?.find(f=>f.startsWith('worktree '));
+    if(!primaryEntry||!equal(canonical(primaryEntry.slice(9)),primary))return fail('primary-not-main-worktree');
+    if(git(lane,['rev-parse','HEAD']).trim()!==input.expected_head)return fail('lane-head-mismatch');
+    return {status:'worktree-observed',head:input.expected_head,authority_verified:false,dispatch_authorized:false};
+  }catch{return fail('worktree-unavailable');}
+}
 async function main() {
   const chunks=[]; let size=0;
   for await(const chunk of process.stdin) {
@@ -66,10 +99,14 @@ async function main() {
     chunks.push(chunk);
   }
   let result;
-  try {result=preflight(JSON.parse(Buffer.concat(chunks).toString('utf8')));}
+  try {
+    const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const args=process.argv.slice(2);
+    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):fail('invalid-command');
+  }
   catch {result=fail('malformed-input');}
   console.log(JSON.stringify(result));
-  if(result.status!=='structurally-valid')process.exitCode=2;
+  if(!['structurally-valid','worktree-observed'].includes(result.status))process.exitCode=2;
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().catch(()=>{console.log(JSON.stringify(fail('input-unavailable')));process.exitCode=2;});

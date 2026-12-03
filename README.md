@@ -125,7 +125,7 @@ See [CONNECT.md](CONNECT.md) for a generic setup, security boundaries, troublesh
 | **Assure** (`qortara-assure`) | Check CI, review, audit, evidence integrity and release readiness |
 | **Improve** (`qortara-improve`) | Investigate recurring failures and propose evidence-based corrective actions |
 
-These are **exactly five public entrypoints** in Claude and ChatGPT's intended orchestration design. The hosted MCP provides the underlying tools and canonical workflows. Its catalog can grow without adding a sixth skill. For example, governance initialization, CI Guard and Repository Delivery Assessor are **backend capabilities**, not separately installable public skills. **Invoke `qortara_capabilities` to see what is deployed**, not what merely exists in source.
+These are **five canonical workflow skills** across the host editions. Claude Code also exposes two user-invoked native commands, which its host may count as skills (seven discovered entries total). The hosted MCP provides the underlying tools and canonical workflows. Its catalog can grow without adding a sixth skill. For example, governance initialization, CI Guard and Repository Delivery Assessor are **backend capabilities**, not separately installable public skills. **Invoke `qortara_capabilities` to see what is deployed**, not what merely exists in source.
 
 ## Permissions, data and availability
 
