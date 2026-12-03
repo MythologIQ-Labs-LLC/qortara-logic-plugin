@@ -23,7 +23,7 @@ The public plugin is distributed from this GitHub repository. **Approval for a p
 
 ## Claude Code: install the plugin
 
-**Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime, hooks, or background server.
+**Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime or background server. The Claude Code edition also includes native subagents and a local advisory session-start hook. Node.js 22+ on PATH is required for the hook; it sends no data and makes no hosted calls. See [native integration](references/claude-native.md).
 
 **Option A: one-step install in a Claude Code session** (Claude Code 2.1.275 or later):
 

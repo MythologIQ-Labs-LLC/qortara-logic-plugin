@@ -1,6 +1,6 @@
 # Security policy
 
-The public Qortara Logic plugin is a small distribution of Claude Code workflow instructions and an authenticated, read-only remote MCP configuration. The Qortara Logic engine runs in a separately governed private service; this repository does not include that engine.
+The public Qortara Logic plugin is a distribution of Claude Code workflow instructions, native subagents, an advisory session hook and an authenticated, read-only remote MCP configuration. The Qortara Logic engine runs in a separately governed private service; this repository does not include that engine.
 
 ## Report a vulnerability
 
@@ -14,4 +14,4 @@ The distribution is currently in pre-release qualification. Version support info
 
 ## Security boundaries
 
-The public plugin contains no local execution hooks, launch scripts or privileged agents. Its remote MCP configuration points to `https://api.qortara.com/mcp` and uses normal OAuth authentication. The hosted evaluator reads only the arguments supplied by the AI host; it does not grant permission to edit repositories, access local files, deploy or release software.
+The SessionStart hook executes only its bundled Node script, prints fixed advisory context and does not read input or project data, write files or make network calls. The bundled agents use normal Claude Code permissions; they do not grant themselves authority. See [native integration](references/claude-native.md). Its remote MCP configuration points to `https://api.qortara.com/mcp` and uses normal OAuth authentication. The hosted evaluator reads only the arguments supplied by the AI host; it does not grant permission to edit repositories, access local files, deploy or release software.
