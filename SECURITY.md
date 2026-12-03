@@ -25,3 +25,5 @@ The optional host-only parallel delivery preflight consumes bounded plan JSON vi
 Optional hook settings are read from the host-exported option variables; missing values default to off. They are user preferences rather than a security boundary. Node.js 22+ must be present to run the scripts; missing Node produces host errors without establishing any gate.
 
 Optional compaction continuity emits fixed instructions to Claude's summary and session context; it does not read transcript content, compaction summaries, or custom instructions, store anything, or make network requests. It never blocks compaction. The host's own context retention policy still applies.
+
+Explicit local-only and no-hosted-calls instructions apply to discovery and delegated roles as well as evaluations. Required unavailable checks remain unassessed. These are agent instructions, not enforced network isolation; a hard no-network requirement needs independently verified host restrictions. TaskCompleted is source-tested only and must not be relied on as a qualified host gate.
