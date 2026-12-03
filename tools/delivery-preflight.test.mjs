@@ -92,3 +92,20 @@ test('actual Git worktree custody rejects parent fallback, stale HEAD and unrela
     assert.equal(output.status,2);assert.equal(JSON.parse(output.stdout).code,'lane-root-mismatch');
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('native lane instructions preserve explicit local-only authorization boundary',async()=>{
+  const read=rel=>readFile(new URL('../'+rel,import.meta.url),'utf8');
+  for(const role of ['delivery-planner','delivery-implementer','evidence-reviewer']){
+    const text=await read('agents/'+role+'.md');
+    assert.match(text,/no-hosted-calls or local-only instruction before discovery/);
+    assert.match(text,/Do not call qortara_capabilities/);
+    assert.match(text,/NOT_EVALUATED/);
+    assert.match(text,/stop any dependent work/);
+  }
+  const command=await read('commands/parallel-delivery.md');
+  assert.match(command,/pass that restriction explicitly to every lane/);
+  assert.match(command,/hard no-network guarantee/);
+  assert.match(command,/NOT_EVALUATED and block dependent work/);
+  assert.match(await read('references/claude-native.md'),/source-tested, but has not been exercised by the host/);
+});
