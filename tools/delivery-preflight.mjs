@@ -197,6 +197,88 @@ export function reconcileRouting(input){
     savings_verified:false,acceptance_verified:false,dispatch_authorized:false,checks_deferred:0};
 }
 
+// A fixed, paired pilot, not an independent measurement or a statistical claim.
+// The operator must freeze the protocol before running either arm and retain every attempt.
+const hexDigest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+export function planRoutingTrial(t){
+  if(!hasKeys(t,['schema','candidate_revision','host_version','protocol_sha256','environment_sha256','baseline_config_sha256','adaptive_config_sha256','fixtures'])||
+     t.schema!==1||typeof t.candidate_revision!=='string'||!SHA.test(t.candidate_revision)||!modelId(t.host_version)||
+     ![t.protocol_sha256,t.environment_sha256,t.baseline_config_sha256,t.adaptive_config_sha256].every(hexDigest)||
+     t.baseline_config_sha256===t.adaptive_config_sha256||
+     !Array.isArray(t.fixtures)||t.fixtures.length<1||t.fixtures.length>16)return fail('invalid-trial-plan');
+  const ids=new Set();
+  for(const x of t.fixtures){
+    if(!hasKeys(x,['id','base_revision','task_sha256','acceptance_sha256','criteria'])||
+       typeof x.id!=='string'||!ID.test(x.id)||ids.has(x.id)||typeof x.base_revision!=='string'||!SHA.test(x.base_revision)||
+       !hexDigest(x.task_sha256)||!hexDigest(x.acceptance_sha256)||!Array.isArray(x.criteria)||x.criteria.length<1||x.criteria.length>32||
+       x.criteria.some(c=>typeof c!=='string'||!ID.test(c))||new Set(x.criteria).size!==x.criteria.length)return fail('invalid-trial-fixture');
+    ids.add(x.id);
+  }
+  return {status:'trial-planned',trial_sha256:digest(canonicalValue(t)),pairs:t.fixtures.length,
+    preregistration_verified:false,dispatch_authorized:false,savings_verified:false};
+}
+export function compareRoutingTrial(input){
+  if(!hasKeys(input,['schema','trial','trial_sha256','pairs'])||input.schema!==1)return fail('invalid-trial-receipt');
+  const p=planRoutingTrial(input.trial);
+  if(p.status!=='trial-planned')return fail('invalid-trial-plan');
+  if(input.trial_sha256!==p.trial_sha256)return fail('trial-digest-mismatch');
+  if(!Array.isArray(input.pairs)||input.pairs.length!==p.pairs)return fail('trial-pair-coverage');
+  const fixtures=new Map(input.trial.fixtures.map(x=>[x.id,x]));
+  const seen=new Set(),runIds=new Set(),runDigests=new Set(),findings=[],rows=[];
+  const totals={baseline:{input:0,output:0,cache_read:0,cache_write:0,tokens:0,elapsed_ms:0,attempts:0,accepted:0},
+    adaptive:{input:0,output:0,cache_read:0,cache_write:0,tokens:0,elapsed_ms:0,attempts:0,accepted:0}};
+  for(const pair of input.pairs){
+    if(!hasKeys(pair,['id','baseline','adaptive'])||!fixtures.has(pair.id)||seen.has(pair.id))return fail('invalid-trial-pair');
+    seen.add(pair.id);
+    const fixture=fixtures.get(pair.id),row={id:pair.id};
+    for(const arm of ['baseline','adaptive']){
+      const a=pair[arm], total=totals[arm];
+      if(!hasKeys(a,['base_revision','task_sha256','acceptance_sha256','config_sha256','environment_sha256','outcome','elapsed_ms','checks','runs'])||
+         a.base_revision!==fixture.base_revision||a.task_sha256!==fixture.task_sha256||a.acceptance_sha256!==fixture.acceptance_sha256||
+         a.config_sha256!==input.trial[arm+'_config_sha256']||a.environment_sha256!==input.trial.environment_sha256||
+         !['accepted','failed','blocked','not-assessed'].includes(a.outcome)||!boundedInt(a.elapsed_ms,1,1000000000)||
+         !Array.isArray(a.checks)||a.checks.length!==fixture.criteria.length||!Array.isArray(a.runs)||a.runs.length<1||a.runs.length>64)
+        return fail('trial-arm-mismatch',{pair:pair.id,arm});
+      const checkIds=new Set(),expected=new Set(fixture.criteria);
+      let allPassed=true, fallback=false, count=0;
+      for(const c of a.checks){
+        if(!hasKeys(c,['id','status','evidence_sha256'])||!expected.has(c.id)||checkIds.has(c.id)||
+           !['pass','fail','missing'].includes(c.status)||(c.status==='missing'?c.evidence_sha256!==null:!hexDigest(c.evidence_sha256)))
+          return fail('invalid-trial-check',{pair:pair.id,arm});
+        checkIds.add(c.id);if(c.status!=='pass')allPassed=false;
+      }
+      const roles=new Set();
+      for(const run of a.runs){
+        if(!hasKeys(run,['id','role','receipt_sha256','model_id','effort','billing','fallback','usage'])||
+           typeof run.id!=='string'||!ID.test(run.id)||runIds.has(run.id)||!hexDigest(run.receipt_sha256)||runDigests.has(run.receipt_sha256)||
+           !['lead','execution','review','integration'].includes(run.role)||!modelId(run.model_id)||!EFFORTS.includes(run.effort)||
+           !['included','paid','unknown'].includes(run.billing)||typeof run.fallback!=='boolean')
+          return fail('invalid-or-reused-trial-run',{pair:pair.id,arm});
+        const n=usageTotal(run.usage);
+        if(n===null)return fail('missing-trial-usage',{pair:pair.id,arm});
+        runIds.add(run.id);runDigests.add(run.receipt_sha256);roles.add(run.role);
+        if(run.fallback||run.billing==='unknown')fallback=true;
+        count+=n;for(const k of counters)total[k]+=run.usage[k];
+      }
+      if(!roles.has('lead')||!roles.has('execution'))return fail('missing-trial-overhead-or-execution',{pair:pair.id,arm});
+      if(a.outcome==='accepted'&&!allPassed)return fail('contradictory-trial-acceptance',{pair:pair.id,arm});
+      const accepted=a.outcome==='accepted'&&allPassed;
+      if(!accepted)findings.push({pair:pair.id,arm,code:'outcome-not-accepted'});
+      if(fallback)findings.push({pair:pair.id,arm,code:'fallback-or-unknown-billing'});
+      total.tokens+=count;total.elapsed_ms+=a.elapsed_ms;total.attempts+=a.runs.length;total.accepted+=accepted?1:0;
+      row[arm]={reported_tokens:count,reported_elapsed_ms:a.elapsed_ms,reported_attempts:a.runs.length,reported_accepted:accepted};
+    }
+    rows.push(row);
+  }
+  const comparable=findings.length===0;
+  return {status:comparable?'trial-reconciled':'trial-review-required',trial_sha256:p.trial_sha256,
+    pairs:rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),totals,findings,
+    reported_token_delta:comparable?totals.baseline.tokens-totals.adaptive.tokens:null,
+    reported_token_reduction_pct:comparable?Math.round(10000*(1-totals.adaptive.tokens/totals.baseline.tokens))/100:null,
+    measurement_basis:'caller-supplied-paired-pilot',receipt_authenticated:false,preregistration_verified:false,
+    acceptance_verified:false,savings_verified:false,financial_savings_verified:false,dispatch_authorized:false};
+}
+
 async function main() {
   const chunks=[]; let size=0;
   for await(const chunk of process.stdin) {
@@ -208,11 +290,11 @@ async function main() {
   try {
     const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     const args=process.argv.slice(2);
-    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):args.length===1&&args[0]==='--reconcile-routing'?reconcileRouting(input):fail('invalid-command');
+    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):args.length===1&&args[0]==='--reconcile-routing'?reconcileRouting(input):args.length===1&&args[0]==='--plan-trial'?planRoutingTrial(input):args.length===1&&args[0]==='--compare-trial'?compareRoutingTrial(input):fail('invalid-command');
   }
   catch {result=fail('malformed-input');}
   console.log(JSON.stringify(result));
-  if(!['structurally-valid','worktree-observed','routing-proposed','routing-reconciled'].includes(result.status))process.exitCode=2;
+  if(!['structurally-valid','worktree-observed','routing-proposed','routing-reconciled','trial-planned','trial-reconciled'].includes(result.status))process.exitCode=2;
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().catch(()=>{console.log(JSON.stringify(fail('input-unavailable')));process.exitCode=2;});

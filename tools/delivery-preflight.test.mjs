@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { preflight, verifyWorktree, routeAgents, reconcileRouting } from './delivery-preflight.mjs';
+import { preflight, verifyWorktree, routeAgents, reconcileRouting, planRoutingTrial, compareRoutingTrial } from './delivery-preflight.mjs';
 
 const lane=(id,paths,depends_on=[])=>({id,paths,depends_on,checks:['targeted check']});
 const sample=()=>({schema:1,mode:'standard',base_revision:'a'.repeat(40),profile_ref:null,authority_ref:'owner decision',
@@ -223,4 +223,66 @@ test('receipt CLI does not print raw run handles or task content',()=>{
   const output=spawnSync(process.execPath,[script,'--reconcile-routing'],{input:JSON.stringify(x),encoding:'utf8',timeout:4000});
   assert.equal(output.status,0);assert.equal(JSON.parse(output.stdout).status,'routing-reconciled');
   assert.doesNotMatch(output.stdout,/private-canary/);
+});
+
+
+const hex=n=>n.toString(16).padStart(64,'0');
+const pairedTrial=()=>{
+  const trial={schema:1,candidate_revision:'c'.repeat(40),host_version:'2.1.332',protocol_sha256:hex(1),environment_sha256:hex(2),baseline_config_sha256:hex(3),adaptive_config_sha256:hex(4),
+    fixtures:[{id:'mechanical',base_revision:'a'.repeat(40),task_sha256:hex(5),acceptance_sha256:hex(6),criteria:['exact-output','required-review']},
+      {id:'mixed',base_revision:'b'.repeat(40),task_sha256:hex(7),acceptance_sha256:hex(8),criteria:['regression','negative-control']}]};
+  let n=10;
+  const pairs=trial.fixtures.map(fixture=>{
+    const pair={id:fixture.id};
+    for(const arm of ['baseline','adaptive']){
+      const makeRun=(role,tokens)=>{const id='run-'+n++;return {id,role,receipt_sha256:hex(n),model_id:'claude-test',effort:'medium',billing:'included',fallback:false,usage:usage(tokens)};};
+      pair[arm]={base_revision:fixture.base_revision,task_sha256:fixture.task_sha256,acceptance_sha256:fixture.acceptance_sha256,config_sha256:trial[arm+'_config_sha256'],environment_sha256:trial.environment_sha256,
+        outcome:'accepted',elapsed_ms:1000,checks:fixture.criteria.map(id=>({id,status:'pass',evidence_sha256:hex(n++)})),
+        runs:[makeRun('lead',100),makeRun('execution',arm==='baseline'?900:400),makeRun('review',100)]};
+    }
+    return pair;
+  });
+  return {schema:1,trial,trial_sha256:planRoutingTrial(trial).trial_sha256,pairs};
+};
+test('paired pilot counts all attempts and overhead and never verifies a savings claim',()=>{
+  const x=pairedTrial();
+  const retry=structuredClone(x.pairs[0].adaptive.runs[1]);retry.id='retry-extra';retry.receipt_sha256=hex(999);retry.usage=usage(200);
+  x.pairs[0].adaptive.runs.push(retry);
+  const result=compareRoutingTrial(x);
+  assert.equal(result.status,'trial-reconciled');
+  assert.equal(result.totals.baseline.tokens,2200);
+  assert.equal(result.totals.adaptive.tokens,1400);
+  assert.equal(result.totals.adaptive.attempts,7);
+  assert.equal(result.reported_token_delta,800);assert.equal(result.reported_token_reduction_pct,36.36);
+  for(const key of ['savings_verified','financial_savings_verified','acceptance_verified','receipt_authenticated','preregistration_verified','dispatch_authorized'])assert.equal(result[key],false);
+});
+test('paired pilot refuses cherry-picked cases, changed criteria and reused run evidence',()=>{
+  const x=pairedTrial();x.pairs.pop();assert.equal(compareRoutingTrial(x).code,'trial-pair-coverage');
+  const y=pairedTrial();y.trial.fixtures[0].criteria.pop();assert.equal(compareRoutingTrial(y).code,'trial-digest-mismatch');
+  const z=pairedTrial();z.pairs[0].adaptive.runs[0].receipt_sha256=z.pairs[0].baseline.runs[0].receipt_sha256;
+  assert.equal(compareRoutingTrial(z).code,'invalid-or-reused-trial-run');
+  const a=pairedTrial();a.pairs[0].adaptive.config_sha256=a.trial.baseline_config_sha256;
+  assert.equal(compareRoutingTrial(a).code,'trial-arm-mismatch');
+});
+test('paired pilot does not count failed quality, missing checks or fallback as savings',()=>{
+  const x=pairedTrial();x.pairs[0].adaptive.checks[0].status='fail';
+  assert.equal(compareRoutingTrial(x).code,'contradictory-trial-acceptance');
+  x.pairs[0].adaptive.outcome='failed';const failed=compareRoutingTrial(x);
+  assert.equal(failed.status,'trial-review-required');assert.equal(failed.reported_token_delta,null);
+  assert.equal(failed.totals.adaptive.accepted,1);assert.equal(failed.totals.adaptive.tokens,1200);
+  const y=pairedTrial();y.pairs[0].baseline.runs[0].fallback=true;
+  assert.equal(compareRoutingTrial(y).reported_token_reduction_pct,null);
+  const z=pairedTrial();z.pairs[0].baseline.runs.shift();
+  assert.equal(compareRoutingTrial(z).code,'missing-trial-overhead-or-execution');
+  const a=pairedTrial();a.pairs[0].adaptive.checks.pop();
+  assert.equal(compareRoutingTrial(a).code,'trial-arm-mismatch');
+});
+test('trial CLI preserves private run identifiers and blocks unknown usage',()=>{
+  const x=pairedTrial(),script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
+  x.pairs[0].baseline.runs[0].id='private-canary';
+  const run=(mode,body)=>spawnSync(process.execPath,[script,mode],{input:JSON.stringify(body),encoding:'utf8',timeout:5000});
+  const plan=run('--plan-trial',x.trial);assert.equal(plan.status,0);assert.equal(JSON.parse(plan.stdout).trial_sha256,x.trial_sha256);
+  const ok=run('--compare-trial',x);assert.equal(ok.status,0);assert.doesNotMatch(ok.stdout,/private-canary/);
+  x.pairs[0].baseline.runs[0].usage=usage(0);
+  const bad=run('--compare-trial',x);assert.equal(bad.status,2);assert.equal(JSON.parse(bad.stdout).code,'missing-trial-usage');
 });

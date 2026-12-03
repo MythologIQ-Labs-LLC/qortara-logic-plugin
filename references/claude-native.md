@@ -37,3 +37,5 @@ The lead and delegated roles must honor an explicit no-hosted-calls or local-onl
 Optional model-aware routing in the parallel command proposes a per-lane model and effort under an explicitly supplied budget. Model availability and billing are not queried by the helper. The host must verify selection and permissions. No agent/model switch, paid credit use, fallback or weakened gate is authorized by a routing proposal.
 
 Routing reconciliation checks reported exact resolved IDs, effort, billing, fallback and complete disjoint token counts including lead overhead. A mismatch or missing receipt requires review; it is not authenticated evidence or a hard resource limit. Compaction guidance is advisory: the alpha.9 paired 15-fact test retained all facts in both arms, so no retention improvement has been established.
+
+The optional paired routing pilot can reconcile fixed comparable workload receipts, including all reported attempts and lead/review/integration overhead. It does not run inference, establish financial savings, or authenticate acceptance. No measured model-routing benefit has yet been established.
