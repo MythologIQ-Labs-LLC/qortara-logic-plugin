@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const read = rel => readFile(new URL('../'+rel, import.meta.url),'utf8');
 test('native startup hook emits fixed advisory context without reflecting input', async () => {
   const config=JSON.parse(await read('hooks/hooks.json'));
-  assert.deepEqual(Object.keys(config.hooks), ['SessionStart','PreToolUse']);
+  assert.deepEqual(Object.keys(config.hooks), ['SessionStart','PreToolUse','PostToolUse','PostToolUseFailure']);
   const hook=config.hooks.SessionStart[0].hooks[0];
   assert.equal(hook.command,'node');
   assert.deepEqual(hook.args,['${CLAUDE_PLUGIN_ROOT}/hooks/session-context.mjs']);
@@ -52,4 +52,31 @@ test('optional write review is scoped, never grants permission and does not refl
   assert.deepEqual(run('confirm',JSON.stringify({tool_input:{file_path:'SECRET_CANARY',content:'PRIVATE_CANARY'}})),run('confirm'));
   assert.deepEqual(Object.keys(run('invalid')),['systemMessage']);
   assert.doesNotMatch(JSON.stringify(run('invalid')),/invalid.*invalid/);
+});
+
+test('optional execution evidence is bounded and discloses only allowlisted host observations', async () => {
+  const manifest=JSON.parse(await read('.claude-plugin/plugin.json'));
+  const config=JSON.parse(await read('hooks/hooks.json'));
+  assert.equal(manifest.userConfig.execution_evidence.default,'off');
+  const script=fileURLToPath(new URL('../hooks/execution-evidence.mjs',import.meta.url));
+  const run=(event,mode,input)=>JSON.parse(execFileSync(process.execPath,[script,event,mode],{input,encoding:'utf8',timeout:4000}));
+  for(const event of ['PostToolUse','PostToolUseFailure']){
+    assert.deepEqual(config.hooks[event],[{matcher:'Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hooks:[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/execution-evidence.mjs',event,'${user_config.execution_evidence}'],timeout:5}]}]);
+    const data={hook_event_name:event,tool_name:'Bash',duration_ms:17,session_id:'SESSION_CANARY',cwd:'PATH_CANARY',tool_input:{command:'COMMAND_CANARY'},tool_response:'OUTPUT_CANARY',error:'ERROR_CANARY'};
+    assert.deepEqual(run(event,'off',JSON.stringify(data)),{});
+    const observation=run(event,'on',JSON.stringify(data));
+    assert.equal(observation.hookSpecificOutput.hookEventName,event);
+    assert.match(observation.hookSpecificOutput.additionalContext,/duration_ms=17/);
+    assert.match(observation.hookSpecificOutput.additionalContext,event==='PostToolUse'?/reported completion/:/reported failure/);
+    assert.doesNotMatch(JSON.stringify(observation),/CANARY/);
+    assert.deepEqual(Object.keys(observation.hookSpecificOutput),['hookEventName','additionalContext']);
+    assert.match(run(event,'on','bad').hookSpecificOutput.additionalContext,/malformed/);
+    assert.match(run(event,'on',JSON.stringify({...data,tool_name:'INJECT_CANARY'})).hookSpecificOutput.additionalContext,/unsupported/);
+    assert.match(run(event,'on',JSON.stringify({...data,hook_event_name:'Wrong'})).hookSpecificOutput.additionalContext,/unsupported/);
+    assert.match(run(event,'on',JSON.stringify({...data,tool_response:'x'.repeat(270000)})).hookSpecificOutput.additionalContext,/oversized/);
+  }
+  const interrupted=run('PostToolUseFailure','on',JSON.stringify({hook_event_name:'PostToolUseFailure',tool_name:'Edit',is_interrupt:true,duration_ms:-1}));
+  assert.match(interrupted.hookSpecificOutput.additionalContext,/reported interruption/);
+  assert.doesNotMatch(interrupted.hookSpecificOutput.additionalContext,/duration_ms/);
+  assert.deepEqual(run('Stop','on','{}'),{});
 });
