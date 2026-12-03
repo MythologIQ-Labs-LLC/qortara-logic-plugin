@@ -91,6 +91,64 @@ export function verifyWorktree(input) {
     return {status:'worktree-observed',head:input.expected_head,authority_verified:false,dispatch_authorized:false};
   }catch{return fail('worktree-unavailable');}
 }
+// Caller-supplied capability/budget observations, never live entitlement or spend enforcement.
+const MODELS=['haiku','sonnet','opus','fable'];
+const EFFORTS=['low','medium','high','xhigh','max'];
+const boundedInt=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+export function routeAgents(input) {
+  if(!hasKeys(input,['schema','plan','budget','models','assignments'])||input.schema!==1)return fail('invalid-routing-request');
+  const plan=preflight(input.plan);
+  if(plan.status!=='structurally-valid')return fail('invalid-routing-plan',{plan_code:plan.code});
+  const b=input.budget;
+  if(!hasKeys(b,['authority_ref','max_agents','max_parallel','max_estimated_tokens','allow_paid','allow_fable'])||
+     !isText(b.authority_ref)||!boundedInt(b.max_agents,1,32)||!boundedInt(b.max_parallel,1,b.max_agents)||
+     !boundedInt(b.max_estimated_tokens,1,1000000000)||typeof b.allow_paid!=='boolean'||typeof b.allow_fable!=='boolean')return fail('invalid-routing-budget');
+  if(!Array.isArray(input.models)||input.models.length===0||input.models.length>4)return fail('invalid-model-inventory');
+  const inventory=new Map();
+  for(const m of input.models){
+    if(!hasKeys(m,['alias','efforts','billing'])||!MODELS.includes(m.alias)||inventory.has(m.alias)||
+       !Array.isArray(m.efforts)||m.efforts.length===0||m.efforts.length>5||m.efforts.some(e=>!EFFORTS.includes(e))||
+       new Set(m.efforts).size!==m.efforts.length||!['included','paid','unknown'].includes(m.billing))return fail('invalid-model-inventory');
+    inventory.set(m.alias,m);
+  }
+  const ids=new Set(input.plan.lanes.map(l=>l.id));
+  if(!Array.isArray(input.assignments)||input.assignments.length!==ids.size)return fail('assignment-coverage');
+  if(ids.size>b.max_agents)return fail('agent-budget-exceeded');
+  const routes=[], seen=new Set();
+  let total=0;
+  for(const a of input.assignments){
+    if(!hasKeys(a,['id','kind','risk','clarity','exceptional','estimated_tokens'])||
+       !ids.has(a.id)||seen.has(a.id)||!['mechanical','implementation','planning','review','investigation'].includes(a.kind)||
+       !['routine','elevated','critical'].includes(a.risk)||!['specified','bounded','ambiguous'].includes(a.clarity)||
+       typeof a.exceptional!=='boolean'||!boundedInt(a.estimated_tokens,1,1000000000))return fail('invalid-assignment');
+    seen.add(a.id);
+    total+=a.estimated_tokens;
+    if(total>b.max_estimated_tokens)return fail('estimated-token-budget-exceeded');
+    let model,effort;
+    if(a.exceptional){
+      if(!['planning','investigation'].includes(a.kind)||a.clarity!=='ambiguous')return fail('invalid-exceptional-route',{lane:a.id});
+      if(!b.allow_fable)return fail('fable-not-authorized',{lane:a.id});
+      model='fable';effort='high';
+    }else if(a.risk==='critical'||a.kind==='review'||a.clarity==='ambiguous'){
+      model='opus';effort='high';
+    }else if(a.kind==='mechanical'&&a.risk==='routine'&&a.clarity==='specified'){
+      model='haiku';effort='low';
+    }else{
+      model='sonnet';effort=a.risk==='elevated'||a.kind==='investigation'||a.kind==='planning'?'high':'medium';
+    }
+    const observed=inventory.get(model);
+    if(!observed||!observed.efforts.includes(effort))return fail('required-route-unavailable',{lane:a.id,model,effort});
+    if(observed.billing==='unknown'||(observed.billing==='paid'&&!b.allow_paid))return fail('billing-not-authorized',{lane:a.id,model});
+    routes.push({lane:a.id,model,effort,estimated_tokens:a.estimated_tokens});
+  }
+  routes.sort((a,b)=>a.lane<b.lane?-1:a.lane>b.lane?1:0);
+  // Batch ready lanes without inventing dependencies or discarding existing obligations.
+  const batches=plan.dependency_waves.map(w=>Array.from({length:Math.ceil(w.length/b.max_parallel)},(_,i)=>w.slice(i*b.max_parallel,(i+1)*b.max_parallel)));
+  return {status:'routing-proposed',base_revision:plan.base_revision,routes,dependency_batches:batches,
+    estimated_tokens:total,estimate_basis:'caller-supplied',actual_usage:null,
+    authority_verified:false,profile_verified:false,host_availability_verified:false,dispatch_authorized:false,checks_deferred:0};
+}
+
 async function main() {
   const chunks=[]; let size=0;
   for await(const chunk of process.stdin) {
@@ -102,11 +160,11 @@ async function main() {
   try {
     const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     const args=process.argv.slice(2);
-    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):fail('invalid-command');
+    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):fail('invalid-command');
   }
   catch {result=fail('malformed-input');}
   console.log(JSON.stringify(result));
-  if(!['structurally-valid','worktree-observed'].includes(result.status))process.exitCode=2;
+  if(!['structurally-valid','worktree-observed','routing-proposed'].includes(result.status))process.exitCode=2;
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().catch(()=>{console.log(JSON.stringify(fail('input-unavailable')));process.exitCode=2;});

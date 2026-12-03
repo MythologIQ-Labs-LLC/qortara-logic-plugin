@@ -1,7 +1,7 @@
 {
   "name": "qortara-logic",
   "displayName": "Qortara Logic",
-  "version": "0.3.0-alpha.10",
+  "version": "0.3.0-alpha.11",
   "description": "Plan and check AI-assisted software work against the rules and evidence you supply, using Qortara Logic's hosted, read-only evaluator. Results are informational; your own tools make any change.",
   "author": {
     "name": "MythologIQ Labs, LLC",

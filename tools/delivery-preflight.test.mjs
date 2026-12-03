@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { preflight, verifyWorktree } from './delivery-preflight.mjs';
+import { preflight, verifyWorktree, routeAgents } from './delivery-preflight.mjs';
 
 const lane=(id,paths,depends_on=[])=>({id,paths,depends_on,checks:['targeted check']});
 const sample=()=>({schema:1,mode:'standard',base_revision:'a'.repeat(40),profile_ref:null,authority_ref:'owner decision',
@@ -108,4 +108,69 @@ test('native lane instructions preserve explicit local-only authorization bounda
   assert.match(command,/hard no-network guarantee/);
   assert.match(command,/NOT_EVALUATED and block dependent work/);
   assert.match(await read('references/claude-native.md'),/source-tested, but has not been exercised by the host/);
+});
+
+
+const routeInput=()=>{
+  const p=sample();
+  return {schema:1,plan:p,budget:{authority_ref:'owner budget',max_agents:3,max_parallel:1,max_estimated_tokens:3000,allow_paid:false,allow_fable:false},
+    models:['haiku','sonnet','opus','fable'].map(alias=>({alias,efforts:['low','medium','high'],billing:'included'})),
+    assignments:[
+      {id:'a',kind:'mechanical',risk:'routine',clarity:'specified',exceptional:false,estimated_tokens:500},
+      {id:'b',kind:'implementation',risk:'routine',clarity:'bounded',exceptional:false,estimated_tokens:1000},
+      {id:'c',kind:'review',risk:'routine',clarity:'specified',exceptional:false,estimated_tokens:1500}
+    ]};
+};
+test('model-aware routing keeps mechanical execution inexpensive and review strong',()=>{
+  const x=routeInput(), out=routeAgents(x);
+  assert.equal(out.status,'routing-proposed');
+  assert.deepEqual(out.routes.map(r=>[r.lane,r.model,r.effort]),[['a','haiku','low'],['b','sonnet','medium'],['c','opus','high']]);
+  assert.deepEqual(out.dependency_batches,[[['a'],['b']],[['c']]]);
+  assert.equal(out.estimated_tokens,3000);
+  assert.equal(out.actual_usage,null);
+  assert.equal(out.dispatch_authorized,false);
+  assert.equal(out.checks_deferred,0);
+  assert.equal(out.host_availability_verified,false);
+  x.assignments.reverse();assert.deepEqual(routeAgents(x),out);
+});
+test('critical or ambiguous work cannot route to mechanical low effort',()=>{
+  const x=routeInput();
+  x.assignments[0].risk='critical';assert.equal(routeAgents(x).routes[0].model,'opus');
+  x.assignments[0].risk='routine';x.assignments[0].clarity='ambiguous';
+  assert.equal(routeAgents(x).routes[0].model,'opus');
+  x.assignments[0].clarity='bounded';assert.equal(routeAgents(x).routes[0].model,'sonnet');
+  x.assignments[0].risk='elevated';assert.equal(routeAgents(x).routes[0].effort,'high');
+});
+test('fable, unsupported effort and unknown or paid billing fail closed',()=>{
+  const x=routeInput();x.assignments[0].kind='investigation';x.assignments[0].clarity='ambiguous';x.assignments[0].exceptional=true;
+  assert.equal(routeAgents(x).code,'fable-not-authorized');
+  x.budget.allow_fable=true;x.models[3].billing='paid';assert.equal(routeAgents(x).code,'billing-not-authorized');
+  x.budget.allow_paid=true;assert.equal(routeAgents(x).routes[0].model,'fable');
+  x.models[3].billing='unknown';assert.equal(routeAgents(x).code,'billing-not-authorized');
+  x.models[3].billing='included';x.models[3].efforts=['low'];assert.equal(routeAgents(x).code,'required-route-unavailable');
+  x.models[3].efforts=['high'];x.assignments[0].kind='mechanical';assert.equal(routeAgents(x).code,'invalid-exceptional-route');
+});
+test('routing rejects missing assignments, oversubscribed budgets, conflicts and invalid estimates',()=>{
+  const x=routeInput();x.assignments.pop();assert.equal(routeAgents(x).code,'assignment-coverage');
+  x.assignments=routeInput().assignments;x.budget.max_estimated_tokens=2999;assert.equal(routeAgents(x).code,'estimated-token-budget-exceeded');
+  x.budget=routeInput().budget;x.budget.max_agents=2;assert.equal(routeAgents(x).code,'agent-budget-exceeded');
+  x.budget=routeInput().budget;x.assignments[0].estimated_tokens=NaN;assert.equal(routeAgents(x).code,'invalid-assignment');
+  x.assignments=routeInput().assignments;x.plan.lanes[1].paths=['src/a.js'];assert.equal(routeAgents(x).code,'invalid-routing-plan');
+});
+test('ten simple execution lanes preserve all checks and use bounded concurrency',()=>{
+  const x=routeInput();
+  x.plan.lanes=Array.from({length:10},(_,i)=>lane('lane-'+i,['docs/file-'+i+'.md']));
+  x.assignments=x.plan.lanes.map(l=>({id:l.id,kind:'mechanical',risk:'routine',clarity:'specified',exceptional:false,estimated_tokens:100}));
+  x.budget.max_agents=10;x.budget.max_parallel=3;x.budget.max_estimated_tokens=1000;
+  const out=routeAgents(x);
+  assert.equal(out.status,'routing-proposed');assert.equal(out.routes.length,10);
+  assert.ok(out.routes.every(r=>r.model==='haiku'&&r.effort==='low'));
+  assert.deepEqual(out.dependency_batches[0].map(b=>b.length),[3,3,3,1]);assert.equal(out.checks_deferred,0);
+  assert.equal(out.estimated_tokens,1000);
+});
+test('routing CLI returns proposals without exposing owner references or task content',()=>{
+  const x=routeInput();x.budget.authority_ref='SECRET_CANARY';x.plan.lanes[0].checks=['PRIVATE_CANARY'];
+  const script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
+  const result=spawnSync(process.execPath,[script,'--route'],{input:JSON.stringify(x),encoding:'utf8',timeout:4000});
+  assert.equal(result.status,0);assert.equal(JSON.parse(result.stdout).status,'routing-proposed');assert.doesNotMatch(result.stdout,/CANARY/);
 });

@@ -33,3 +33,5 @@ Use `/qortara-logic:governance-checkpoint` for a user-requested evaluation with 
 For parallel delivery, the preflight format is inline in the command. The executable helper may require explicit plugin-directory access in restricted host sessions; stop on denial. Live worktree identity is checked before edits, including Git top level and registration, not HEAD alone. Never resume a completed or removed worktree agent.
 
 The lead and delegated roles must honor an explicit no-hosted-calls or local-only instruction before any discovery or invocation. Required hosted checks stay NOT_EVALUATED; dependent work cannot proceed. This is an instruction-level boundary, not a network sandbox. A hard no-network requirement needs a separately verified host restriction.
+
+Optional model-aware routing in the parallel command proposes a per-lane model and effort under an explicitly supplied budget. Model availability and billing are not queried by the helper. The host must verify selection and permissions. No agent/model switch, paid credit use, fallback or weakened gate is authorized by a routing proposal.

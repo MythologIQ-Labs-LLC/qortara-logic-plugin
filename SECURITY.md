@@ -27,3 +27,5 @@ Optional hook settings are read from the host-exported option variables; missing
 Optional compaction continuity emits fixed instructions to Claude's summary and session context; it does not read transcript content, compaction summaries, or custom instructions, store anything, or make network requests. It never blocks compaction. The host's own context retention policy still applies.
 
 Explicit local-only and no-hosted-calls instructions apply to discovery and delegated roles as well as evaluations. Required unavailable checks remain unassessed. These are agent instructions, not enforced network isolation; a hard no-network requirement needs independently verified host restrictions. TaskCompleted is source-tested only and must not be relied on as a qualified host gate.
+
+Optional model routing parses bounded caller-supplied plan and budget data locally, makes no hosted calls, and does not change settings, start agents, reserve funds or enforce a financial limit. Actual model, effort, billing eligibility and hard limits require verified host controls. Unknown or disallowed routes fail closed. No raw task text or owner reference is emitted.
