@@ -1,7 +1,7 @@
 {
   "name": "qortara-logic",
   "displayName": "Qortara Logic",
-  "version": "0.3.0-alpha.1",
+  "version": "0.3.0-alpha.2",
   "description": "Plan and check AI-assisted software work against the rules and evidence you supply, using Qortara Logic's hosted, read-only evaluator. Results are informational; your own tools make any change.",
   "author": {
     "name": "MythologIQ Labs, LLC",
@@ -17,5 +17,21 @@
     "software delivery",
     "mcp"
   ],
-  "icon": "./assets/qortara-logic.png"
+  "icon": "./assets/qortara-logic.png",
+  "engines": {
+    "claude-code": ">=2.1.323"
+  },
+  "userConfig": {
+    "write_review": {
+      "type": "string",
+      "title": "File change review",
+      "description": "Optional local review for Claude's native file-write tools. Off leaves host permissions unchanged; advisory adds context; confirm asks for host confirmation. No hosted evaluation or automatic authorization.",
+      "options": [
+        "off",
+        "advisory",
+        "confirm"
+      ],
+      "default": "off"
+    }
+  }
 }
