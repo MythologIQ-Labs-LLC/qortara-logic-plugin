@@ -21,3 +21,7 @@ Optional Scoped delivery completion review (off by default) checks an explicit h
 Use `/qortara-logic:parallel-delivery` for an explicitly authorized initiative. See [host-only preflight and worktree boundaries](parallel-delivery.md). The preflight checks lane structure without granting authority or dispatching work; verify the exact worktree base before editing. Existing five shared workflows and canonical policy remain unchanged.
 
 Hook options are read from the host-exported CLAUDE_PLUGIN_OPTION_ variables. Missing options default to off in the scripts, independently of the settings UI. These settings are user preferences, not security authority or tamper-resistant enforcement.
+
+## Context compaction continuity
+
+Optional (off by default) Governance continuity during context compaction supplies fixed PreCompact summary instructions to preserve scope, authority references, revisions, lanes, outstanding obligations, blockers and next actions. SessionStart with the compact matcher adds a reminder to reconcile the summary against authorized records before resuming work. It does not block compaction, read the transcript, inspect the generated summary, persist a ledger, or send a hosted request. No additional PostCompact handler is needed: Claude discards systemMessage and continue at that event, and SessionStart provides the supported post-compaction context injection. This is advisory continuity, not durable evidence or authoritative memory. Actual compaction behavior requires native host acceptance.

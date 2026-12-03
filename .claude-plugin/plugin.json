@@ -1,7 +1,7 @@
 {
   "name": "qortara-logic",
   "displayName": "Qortara Logic",
-  "version": "0.3.0-alpha.6",
+  "version": "0.3.0-alpha.7",
   "description": "Plan and check AI-assisted software work against the rules and evidence you supply, using Qortara Logic's hosted, read-only evaluator. Results are informational; your own tools make any change.",
   "author": {
     "name": "MythologIQ Labs, LLC",
@@ -47,6 +47,16 @@
       "type": "string",
       "title": "Scoped delivery completion review",
       "description": "Optional structural review of explicitly marked Qortara delivery handoffs. No automated approval, hosted request or test execution.",
+      "options": [
+        "off",
+        "on"
+      ],
+      "default": "off"
+    },
+    "compaction_continuity": {
+      "type": "string",
+      "title": "Governance continuity during context compaction",
+      "description": "Optional fixed instructions to retain delivery scope, revisions, blockers and evidence references across context compaction. No transcript reading, storage or hosted requests.",
       "options": [
         "off",
         "on"

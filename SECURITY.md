@@ -23,3 +23,5 @@ Optional completion review reads bounded host event input in memory and checks e
 The optional host-only parallel delivery preflight consumes bounded plan JSON via stdin and reports structural checks only. It performs no repository reads, writes, subprocesses, external requests or approvals. Native agent worktree isolation and permissions remain host-owned and must be verified before edits.
 
 Optional hook settings are read from the host-exported option variables; missing values default to off. They are user preferences rather than a security boundary. Node.js 22+ must be present to run the scripts; missing Node produces host errors without establishing any gate.
+
+Optional compaction continuity emits fixed instructions to Claude's summary and session context; it does not read transcript content, compaction summaries, or custom instructions, store anything, or make network requests. It never blocks compaction. The host's own context retention policy still applies.

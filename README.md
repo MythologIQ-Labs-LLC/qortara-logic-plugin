@@ -23,7 +23,7 @@ The public plugin is distributed from this GitHub repository. **Approval for a p
 
 ## Claude Code: install the plugin
 
-**Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime or background server. The Claude Code edition also includes native subagents and a local advisory session-start hook, optional file-change review, execution evidence reminders and scoped completion review. Claude Code 2.1.323+ is the intended support floor, not a host-enforced version restriction. Node.js 22+ on PATH is required for hooks; missing Node produces host errors on matching events. The hooks make no hosted calls. See [native integration](references/claude-native.md).
+**Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime or background server. The Claude Code edition also includes native subagents and a local advisory session-start hook, optional file-change review, execution evidence reminders, scoped completion review and context-compaction continuity. Claude Code 2.1.323+ is the intended support floor, not a host-enforced version restriction. Node.js 22+ on PATH is required for hooks; missing Node produces host errors on matching events. The hooks make no hosted calls. See [native integration](references/claude-native.md).
 
 **Option A: one-step install in a Claude Code session** (Claude Code 2.1.275 or later):
 

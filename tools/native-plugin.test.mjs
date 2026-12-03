@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const read = rel => readFile(new URL('../'+rel, import.meta.url),'utf8');
 test('native startup hook emits fixed advisory context without reflecting input', async () => {
   const config=JSON.parse(await read('hooks/hooks.json'));
-  assert.deepEqual(Object.keys(config.hooks), ['SessionStart','PreToolUse','PostToolUse','PostToolUseFailure','TaskCompleted','SubagentStop','Stop']);
+  assert.deepEqual(Object.keys(config.hooks), ['SessionStart','PreToolUse','PostToolUse','PostToolUseFailure','TaskCompleted','SubagentStop','Stop','PreCompact']);
   const hook=config.hooks.SessionStart[0].hooks[0];
   assert.equal(hook.command,'node');
   assert.deepEqual(hook.args,['${CLAUDE_PLUGIN_ROOT}/hooks/session-context.mjs']);
@@ -139,4 +139,29 @@ test('fresh install: optional hooks do not interpolate unset settings and defaul
     const out=execFileSync(process.execPath,args,{env:optionEnv(key,undefined),input:JSON.stringify(input),encoding:'utf8',timeout:4000});
     assert.deepEqual(JSON.parse(out),{});
   }
+});
+
+test('compaction continuity is opt-in, fixed, non-blocking and does not reflect event data',async()=>{
+  const m=JSON.parse(await read('.claude-plugin/plugin.json'));
+  const cfg=JSON.parse(await read('hooks/hooks.json'));
+  assert.equal(m.userConfig.compaction_continuity.default,'off');
+  assert.deepEqual(cfg.hooks.PreCompact,[{matcher:'manual|auto',hooks:[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/compaction-context.mjs'],timeout:5}]}]);
+  assert.equal(cfg.hooks.SessionStart[0].matcher,'startup|resume|clear|fork');
+  assert.equal(cfg.hooks.SessionStart[1].matcher,'compact');
+  const pre=fileURLToPath(new URL('../hooks/compaction-context.mjs',import.meta.url));
+  const post=fileURLToPath(new URL('../hooks/session-context.mjs',import.meta.url));
+  const run=(script,args,mode,input='')=>execFileSync(process.execPath,[script,...args],{env:optionEnv('COMPACTION_CONTINUITY',mode),input,encoding:'utf8',timeout:4000});
+  for(const mode of [undefined,'off','invalid'])assert.equal(run(pre,[],mode),'');
+  const on=run(pre,[],'on');
+  assert.match(on,/outstanding obligations and blockers/);
+  assert.match(on,/summarize normally/);
+  assert.ok(on.length<10000);
+  assert.equal(run(pre,[],'on',JSON.stringify({custom_instructions:'SECRET_CANARY',transcript_path:'PRIVATE_CANARY'})),on);
+  const context=(args,mode,input)=>JSON.parse(run(post,args,mode,input)).hookSpecificOutput.additionalContext;
+  assert.equal(context(['compact'],undefined),context([],undefined));
+  assert.equal(context([],'on'),context([],undefined));
+  const resumed=context(['compact'],'on',JSON.stringify({compact_summary:'SECRET_CANARY'}));
+  assert.match(resumed,/verify actual HEAD/);
+  assert.match(resumed,/do not redispatch uncertain work/);
+  assert.doesNotMatch(resumed,/CANARY/);
 });
