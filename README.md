@@ -151,3 +151,7 @@ These are **exactly five public entrypoints** in Claude and ChatGPT's intended o
 ### Claude Code parallel delivery
 
 The native `/qortara-logic:parallel-delivery` command coordinates authorized independent lanes. See [parallel delivery preflight](references/parallel-delivery.md) for the explicit plan, worktree and verification boundaries. It does not change CI or release policy.
+
+### Independent host editions
+
+Claude Code and ChatGPT have separate release packages and versioning. See [host edition and release custody](references/host-editions.md). Use `/qortara-logic:governance-checkpoint` for an explicit authenticated policy or evidence checkpoint; it is not automatic enforcement.

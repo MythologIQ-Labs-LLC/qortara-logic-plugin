@@ -25,3 +25,7 @@ Hook options are read from the host-exported CLAUDE_PLUGIN_OPTION_ variables. Mi
 ## Context compaction continuity
 
 Optional (off by default) Governance continuity during context compaction supplies fixed PreCompact summary instructions to preserve scope, authority references, revisions, lanes, outstanding obligations, blockers and next actions. SessionStart with the compact matcher adds a reminder to reconcile the summary against authorized records before resuming work. It does not block compaction, read the transcript, inspect the generated summary, persist a ledger, or send a hosted request. No additional PostCompact handler is needed: Claude discards systemMessage and continue at that event, and SessionStart provides the supported post-compaction context injection. This is advisory continuity, not durable evidence or authoritative memory. Actual compaction behavior requires native host acceptance.
+
+## Explicit hosted checkpoint
+
+Use `/qortara-logic:governance-checkpoint` for a user-requested evaluation with the existing authenticated MCP. No automatic hosted evaluation is registered. See [host edition and release custody](host-editions.md) for the shared contract and independent release boundaries.
