@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const MAX_BYTES = 256 * 1024;
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
@@ -95,18 +96,21 @@ export function verifyWorktree(input) {
 const MODELS=['haiku','sonnet','opus','fable'];
 const EFFORTS=['low','medium','high','xhigh','max'];
 const boundedInt=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+const modelId=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/.test(x);
+const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const canonicalValue=x=>Array.isArray(x)?x.map(canonicalValue):isObject(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonicalValue(x[k])])):x;
 export function routeAgents(input) {
   if(!hasKeys(input,['schema','plan','budget','models','assignments'])||input.schema!==1)return fail('invalid-routing-request');
   const plan=preflight(input.plan);
   if(plan.status!=='structurally-valid')return fail('invalid-routing-plan',{plan_code:plan.code});
   const b=input.budget;
-  if(!hasKeys(b,['authority_ref','max_agents','max_parallel','max_estimated_tokens','allow_paid','allow_fable'])||
+  if(!hasKeys(b,['authority_ref','max_agents','max_parallel','max_estimated_tokens','lead_estimated_tokens','allow_paid','allow_fable'])||
      !isText(b.authority_ref)||!boundedInt(b.max_agents,1,32)||!boundedInt(b.max_parallel,1,b.max_agents)||
-     !boundedInt(b.max_estimated_tokens,1,1000000000)||typeof b.allow_paid!=='boolean'||typeof b.allow_fable!=='boolean')return fail('invalid-routing-budget');
+     !boundedInt(b.max_estimated_tokens,1,1000000000)||!boundedInt(b.lead_estimated_tokens,1,b.max_estimated_tokens)||typeof b.allow_paid!=='boolean'||typeof b.allow_fable!=='boolean')return fail('invalid-routing-budget');
   if(!Array.isArray(input.models)||input.models.length===0||input.models.length>4)return fail('invalid-model-inventory');
   const inventory=new Map();
   for(const m of input.models){
-    if(!hasKeys(m,['alias','efforts','billing'])||!MODELS.includes(m.alias)||inventory.has(m.alias)||
+    if(!hasKeys(m,['alias','resolved_id','efforts','billing'])||!MODELS.includes(m.alias)||inventory.has(m.alias)||!modelId(m.resolved_id)||
        !Array.isArray(m.efforts)||m.efforts.length===0||m.efforts.length>5||m.efforts.some(e=>!EFFORTS.includes(e))||
        new Set(m.efforts).size!==m.efforts.length||!['included','paid','unknown'].includes(m.billing))return fail('invalid-model-inventory');
     inventory.set(m.alias,m);
@@ -115,7 +119,7 @@ export function routeAgents(input) {
   if(!Array.isArray(input.assignments)||input.assignments.length!==ids.size)return fail('assignment-coverage');
   if(ids.size>b.max_agents)return fail('agent-budget-exceeded');
   const routes=[], seen=new Set();
-  let total=0;
+  let total=b.lead_estimated_tokens;
   for(const a of input.assignments){
     if(!hasKeys(a,['id','kind','risk','clarity','exceptional','estimated_tokens'])||
        !ids.has(a.id)||seen.has(a.id)||!['mechanical','implementation','planning','review','investigation'].includes(a.kind)||
@@ -139,14 +143,58 @@ export function routeAgents(input) {
     const observed=inventory.get(model);
     if(!observed||!observed.efforts.includes(effort))return fail('required-route-unavailable',{lane:a.id,model,effort});
     if(observed.billing==='unknown'||(observed.billing==='paid'&&!b.allow_paid))return fail('billing-not-authorized',{lane:a.id,model});
-    routes.push({lane:a.id,model,effort,estimated_tokens:a.estimated_tokens});
+    routes.push({lane:a.id,model,resolved_id:observed.resolved_id,effort,billing:observed.billing,estimated_tokens:a.estimated_tokens});
   }
   routes.sort((a,b)=>a.lane<b.lane?-1:a.lane>b.lane?1:0);
   // Batch ready lanes without inventing dependencies or discarding existing obligations.
   const batches=plan.dependency_waves.map(w=>Array.from({length:Math.ceil(w.length/b.max_parallel)},(_,i)=>w.slice(i*b.max_parallel,(i+1)*b.max_parallel)));
-  return {status:'routing-proposed',base_revision:plan.base_revision,routes,dependency_batches:batches,
-    estimated_tokens:total,estimate_basis:'caller-supplied',actual_usage:null,
+  const bound=canonicalValue({...input,models:[...input.models].sort((a,b)=>a.alias.localeCompare(b.alias)),assignments:[...input.assignments].sort((a,b)=>a.id.localeCompare(b.id))});
+  return {status:'routing-proposed',base_revision:plan.base_revision,routing_sha256:digest(bound),routes,dependency_batches:batches,
+    estimated_tokens:total,lead_estimated_tokens:b.lead_estimated_tokens,estimate_basis:'caller-supplied',actual_usage:null,
     authority_verified:false,profile_verified:false,host_availability_verified:false,dispatch_authorized:false,checks_deferred:0};
+}
+
+// Compare a complete, caller-supplied run receipt with the exact proposal.
+// No authentication of host receipts, no reservation, no automatic retry or release.
+const counters=['input','output','cache_read','cache_write'];
+function usageTotal(u){
+  if(!hasKeys(u,counters)||counters.some(k=>!boundedInt(u[k],0,1000000000)))return null;
+  const n=counters.reduce((sum,k)=>sum+u[k],0);
+  return n>0?n:null;
+}
+export function reconcileRouting(input){
+  if(!hasKeys(input,['schema','request','routing_sha256','lead_usage','lanes'])||input.schema!==1)return fail('invalid-routing-receipt');
+  const proposed=routeAgents(input.request);
+  if(proposed.status!=='routing-proposed')return fail('invalid-receipt-plan',{plan_code:proposed.code});
+  if(input.routing_sha256!==proposed.routing_sha256)return fail('routing-digest-mismatch');
+  const lead=usageTotal(input.lead_usage);
+  if(lead===null)return fail('missing-lead-usage');
+  if(!Array.isArray(input.lanes)||input.lanes.length!==proposed.routes.length)return fail('receipt-coverage');
+  const routes=new Map(proposed.routes.map(r=>[r.lane,r]));
+  const seen=new Set(),handles=new Set(),findings=[];
+  let total=lead;
+  for(const l of input.lanes){
+    if(!hasKeys(l,['id','attempts','outcome'])||!routes.has(l.id)||seen.has(l.id)||
+       !['accepted','failed','blocked','not-assessed'].includes(l.outcome)||!Array.isArray(l.attempts)||l.attempts.length!==1)return fail('invalid-lane-receipt');
+    seen.add(l.id);
+    const a=l.attempts[0],r=routes.get(l.id);
+    if(!hasKeys(a,['handle','model_id','effort','billing','usage','fallback'])||typeof a.handle!=='string'||!ID.test(a.handle)||handles.has(a.handle)||
+       !modelId(a.model_id)||!EFFORTS.includes(a.effort)||!['included','paid','unknown'].includes(a.billing)||typeof a.fallback!=='boolean')return fail('invalid-attempt-receipt');
+    handles.add(a.handle);
+    const n=usageTotal(a.usage);
+    if(n===null)return fail('missing-attempt-usage',{lane:l.id});
+    total+=n;
+    if(a.model_id!==r.resolved_id||a.effort!==r.effort||a.fallback)findings.push({lane:l.id,code:'actual-route-mismatch'});
+    if(a.billing!==r.billing||a.billing==='unknown'||(a.billing==='paid'&&!input.request.budget.allow_paid))findings.push({lane:l.id,code:'actual-billing-mismatch'});
+    if(n>r.estimated_tokens)findings.push({lane:l.id,code:'lane-estimate-exceeded'});
+    if(l.outcome!=='accepted')findings.push({lane:l.id,code:'outcome-not-accepted'});
+  }
+  if(lead>proposed.lead_estimated_tokens)findings.push({code:'lead-estimate-exceeded'});
+  if(total>input.request.budget.max_estimated_tokens)findings.push({code:'total-estimate-budget-exceeded'});
+  return {status:findings.length?'routing-review-required':'routing-reconciled',
+    routing_sha256:proposed.routing_sha256,reported_total_tokens:total,reported_lead_tokens:lead,
+    estimated_tokens:proposed.estimated_tokens,findings,receipt_basis:'caller-supplied',receipt_authenticated:false,
+    savings_verified:false,acceptance_verified:false,dispatch_authorized:false,checks_deferred:0};
 }
 
 async function main() {
@@ -160,11 +208,11 @@ async function main() {
   try {
     const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     const args=process.argv.slice(2);
-    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):fail('invalid-command');
+    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):args.length===1&&args[0]==='--reconcile-routing'?reconcileRouting(input):fail('invalid-command');
   }
   catch {result=fail('malformed-input');}
   console.log(JSON.stringify(result));
-  if(!['structurally-valid','worktree-observed','routing-proposed'].includes(result.status))process.exitCode=2;
+  if(!['structurally-valid','worktree-observed','routing-proposed','routing-reconciled'].includes(result.status))process.exitCode=2;
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().catch(()=>{console.log(JSON.stringify(fail('input-unavailable')));process.exitCode=2;});

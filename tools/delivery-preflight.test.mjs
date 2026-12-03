@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { preflight, verifyWorktree, routeAgents } from './delivery-preflight.mjs';
+import { preflight, verifyWorktree, routeAgents, reconcileRouting } from './delivery-preflight.mjs';
 
 const lane=(id,paths,depends_on=[])=>({id,paths,depends_on,checks:['targeted check']});
 const sample=()=>({schema:1,mode:'standard',base_revision:'a'.repeat(40),profile_ref:null,authority_ref:'owner decision',
@@ -113,8 +113,8 @@ test('native lane instructions preserve explicit local-only authorization bounda
 
 const routeInput=()=>{
   const p=sample();
-  return {schema:1,plan:p,budget:{authority_ref:'owner budget',max_agents:3,max_parallel:1,max_estimated_tokens:3000,allow_paid:false,allow_fable:false},
-    models:['haiku','sonnet','opus','fable'].map(alias=>({alias,efforts:['low','medium','high'],billing:'included'})),
+  return {schema:1,plan:p,budget:{authority_ref:'owner budget',max_agents:3,max_parallel:1,max_estimated_tokens:3200,lead_estimated_tokens:200,allow_paid:false,allow_fable:false},
+    models:['haiku','sonnet','opus','fable'].map(alias=>({alias,resolved_id:'claude-'+alias+'-test',efforts:['low','medium','high'],billing:'included'})),
     assignments:[
       {id:'a',kind:'mechanical',risk:'routine',clarity:'specified',exceptional:false,estimated_tokens:500},
       {id:'b',kind:'implementation',risk:'routine',clarity:'bounded',exceptional:false,estimated_tokens:1000},
@@ -126,7 +126,7 @@ test('model-aware routing keeps mechanical execution inexpensive and review stro
   assert.equal(out.status,'routing-proposed');
   assert.deepEqual(out.routes.map(r=>[r.lane,r.model,r.effort]),[['a','haiku','low'],['b','sonnet','medium'],['c','opus','high']]);
   assert.deepEqual(out.dependency_batches,[[['a'],['b']],[['c']]]);
-  assert.equal(out.estimated_tokens,3000);
+  assert.equal(out.estimated_tokens,3200);
   assert.equal(out.actual_usage,null);
   assert.equal(out.dispatch_authorized,false);
   assert.equal(out.checks_deferred,0);
@@ -152,7 +152,7 @@ test('fable, unsupported effort and unknown or paid billing fail closed',()=>{
 });
 test('routing rejects missing assignments, oversubscribed budgets, conflicts and invalid estimates',()=>{
   const x=routeInput();x.assignments.pop();assert.equal(routeAgents(x).code,'assignment-coverage');
-  x.assignments=routeInput().assignments;x.budget.max_estimated_tokens=2999;assert.equal(routeAgents(x).code,'estimated-token-budget-exceeded');
+  x.assignments=routeInput().assignments;x.budget.max_estimated_tokens=3199;assert.equal(routeAgents(x).code,'estimated-token-budget-exceeded');
   x.budget=routeInput().budget;x.budget.max_agents=2;assert.equal(routeAgents(x).code,'agent-budget-exceeded');
   x.budget=routeInput().budget;x.assignments[0].estimated_tokens=NaN;assert.equal(routeAgents(x).code,'invalid-assignment');
   x.assignments=routeInput().assignments;x.plan.lanes[1].paths=['src/a.js'];assert.equal(routeAgents(x).code,'invalid-routing-plan');
@@ -161,16 +161,66 @@ test('ten simple execution lanes preserve all checks and use bounded concurrency
   const x=routeInput();
   x.plan.lanes=Array.from({length:10},(_,i)=>lane('lane-'+i,['docs/file-'+i+'.md']));
   x.assignments=x.plan.lanes.map(l=>({id:l.id,kind:'mechanical',risk:'routine',clarity:'specified',exceptional:false,estimated_tokens:100}));
-  x.budget.max_agents=10;x.budget.max_parallel=3;x.budget.max_estimated_tokens=1000;
+  x.budget.max_agents=10;x.budget.max_parallel=3;x.budget.max_estimated_tokens=1200;
   const out=routeAgents(x);
   assert.equal(out.status,'routing-proposed');assert.equal(out.routes.length,10);
   assert.ok(out.routes.every(r=>r.model==='haiku'&&r.effort==='low'));
   assert.deepEqual(out.dependency_batches[0].map(b=>b.length),[3,3,3,1]);assert.equal(out.checks_deferred,0);
-  assert.equal(out.estimated_tokens,1000);
+  assert.equal(out.estimated_tokens,1200);
 });
 test('routing CLI returns proposals without exposing owner references or task content',()=>{
   const x=routeInput();x.budget.authority_ref='SECRET_CANARY';x.plan.lanes[0].checks=['PRIVATE_CANARY'];
   const script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
   const result=spawnSync(process.execPath,[script,'--route'],{input:JSON.stringify(x),encoding:'utf8',timeout:4000});
   assert.equal(result.status,0);assert.equal(JSON.parse(result.stdout).status,'routing-proposed');assert.doesNotMatch(result.stdout,/CANARY/);
+});
+
+
+const usage=n=>({input:n,output:0,cache_read:0,cache_write:0});
+const receipt=()=>{
+  const request=routeInput(), p=routeAgents(request);
+  return {schema:1,request,routing_sha256:p.routing_sha256,lead_usage:usage(100),lanes:p.routes.map(r=>({
+    id:r.lane,outcome:'accepted',attempts:[{handle:'run-'+r.lane,model_id:r.resolved_id,effort:r.effort,billing:r.billing,usage:usage(100),fallback:false}]
+  }))};
+};
+test('routing receipts bind exact proposed scope, budget, model IDs and reported usage',()=>{
+  const x=receipt(), result=reconcileRouting(x);
+  assert.equal(result.status,'routing-reconciled');
+  assert.equal(result.reported_total_tokens,400);
+  assert.equal(result.savings_verified,false);assert.equal(result.acceptance_verified,false);
+  assert.equal(result.receipt_authenticated,false);
+  x.request.plan.lanes[0].checks=['changed check'];
+  assert.equal(reconcileRouting(x).code,'routing-digest-mismatch');
+});
+test('host fallback, effort overrides, billing mismatch and overruns cannot pass reconciliation',()=>{
+  const x=receipt();
+  x.lanes[0].attempts[0].model_id='different-model';
+  x.lanes[1].attempts[0].effort='low';
+  x.lanes[2].attempts[0].fallback=true;
+  x.lanes[2].attempts[0].billing='paid';
+  x.lanes[0].attempts[0].usage={input:1000,output:1000,cache_read:1000,cache_write:1000};
+  x.lead_usage=usage(300);
+  const r=reconcileRouting(x);
+  assert.equal(r.status,'routing-review-required');
+  for(const code of ['actual-route-mismatch','actual-billing-mismatch','lane-estimate-exceeded','lead-estimate-exceeded','total-estimate-budget-exceeded'])assert.ok(r.findings.some(f=>f.code===code),code);
+  assert.equal(r.reported_total_tokens,4500);
+});
+test('missing usage, duplicate handles, automatic retries and incomplete outcomes fail closed',()=>{
+  const x=receipt();
+  x.lead_usage=usage(0);assert.equal(reconcileRouting(x).code,'missing-lead-usage');
+  x.lead_usage=usage(100);x.lanes[0].attempts[0].usage=usage(0);assert.equal(reconcileRouting(x).code,'missing-attempt-usage');
+  x.lanes[0].attempts[0].usage=usage(100);x.lanes[1].attempts[0].handle=x.lanes[0].attempts[0].handle;
+  assert.equal(reconcileRouting(x).code,'invalid-attempt-receipt');
+  x.lanes[1].attempts[0].handle='run-b';x.lanes[0].attempts.push({...x.lanes[0].attempts[0],handle:'retry-a'});
+  assert.equal(reconcileRouting(x).code,'invalid-lane-receipt');
+  x.lanes[0].attempts.pop();x.lanes[0].outcome='blocked';
+  assert.equal(reconcileRouting(x).status,'routing-review-required');
+  x.lanes.pop();assert.equal(reconcileRouting(x).code,'receipt-coverage');
+});
+test('receipt CLI does not print raw run handles or task content',()=>{
+  const x=receipt();x.lanes[0].attempts[0].handle='private-canary';
+  const script=fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url));
+  const output=spawnSync(process.execPath,[script,'--reconcile-routing'],{input:JSON.stringify(x),encoding:'utf8',timeout:4000});
+  assert.equal(output.status,0);assert.equal(JSON.parse(output.stdout).status,'routing-reconciled');
+  assert.doesNotMatch(output.stdout,/private-canary/);
 });
