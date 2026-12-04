@@ -155,3 +155,5 @@ The native `/qortara-logic:parallel-delivery` command coordinates authorized ind
 ### Independent host editions
 
 Claude Code and ChatGPT have separate release packages and versioning. See [host edition and release custody](references/host-editions.md). Use `/qortara-logic:governance-checkpoint` for an explicit authenticated policy or evidence checkpoint; it is not automatic enforcement.
+
+Optional Claude Code model-aware routing proposes models and effort per lane, including low-effort mechanical tasks and stronger review lanes. It checks a supplied estimate and concurrency budget without dispatching agents or claiming token savings. See [parallel delivery](references/parallel-delivery.md). Native behavior and realized savings require separate qualification.

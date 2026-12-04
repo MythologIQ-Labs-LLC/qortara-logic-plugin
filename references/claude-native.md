@@ -33,3 +33,13 @@ Use `/qortara-logic:governance-checkpoint` for a user-requested evaluation with 
 For parallel delivery, the preflight format is inline in the command. The executable helper may require explicit plugin-directory access in restricted host sessions; stop on denial. Live worktree identity is checked before edits, including Git top level and registration, not HEAD alone. Never resume a completed or removed worktree agent.
 
 The lead and delegated roles must honor an explicit no-hosted-calls or local-only instruction before any discovery or invocation. Required hosted checks stay NOT_EVALUATED; dependent work cannot proceed. This is an instruction-level boundary, not a network sandbox. A hard no-network requirement needs a separately verified host restriction.
+
+Optional model-aware routing in the parallel command proposes a per-lane model and effort under an explicitly supplied budget. Model availability and billing are not queried by the helper. The host must verify selection and permissions. No agent/model switch, paid credit use, fallback or weakened gate is authorized by a routing proposal.
+
+Routing reconciliation checks reported exact resolved IDs, effort, billing, fallback and complete disjoint token counts including lead overhead. A mismatch or missing receipt requires review; it is not authenticated evidence or a hard resource limit. Compaction guidance is advisory: the alpha.9 paired 15-fact test retained all facts in both arms, so no retention improvement has been established.
+
+The optional paired routing pilot can reconcile fixed comparable workload receipts, including all reported attempts and lead/review/integration overhead. It does not run inference, establish financial savings, or authenticate acceptance. No measured model-routing benefit has yet been established.
+
+The native lane uses the single direct `--worktree-args` command described inline, without scratch files or shell composition. A permission denial stops the affected lane and is not a reason to switch tools; pre-check mutations invalidate custody. These are instructions and point-in-time checks, not enforced edit interception. The alpha.13 pilot found permission/recovery and custody-order defects; source correction must be retested in the host before asserting closure.
+
+Custody checks must complete as standalone tool calls before issuing one separate mutation. The lead reviews actual authorized chronology when an agent reports a suspected slip; a self-report is not a confirmed gate finding. Unknown evidence stays blocked, and no late check cures a violation. The raw-token comparator reports volume, not price or subscription savings; separately reconcile weighted price and accepted outcomes.
