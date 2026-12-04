@@ -1,0 +1,21 @@
+{
+  "name": "qortara-logic",
+  "displayName": "Qortara Logic",
+  "version": "0.1.0-alpha.1",
+  "description": "Govern AI-assisted software delivery in Google Antigravity using Qortara Logic's hosted, read-only evaluator, canonical workflow skills, bounded multi-agent roles, and resource-aware policies.",
+  "logo": "assets/qortara-logic.png",
+  "suggestedPrompts": [
+    "Orient this repository's Qortara governance baseline and discover live MCP capabilities",
+    "Evaluate our delivery plan and gate artifacts with qortara-govern before implementing changes",
+    "Run a bounded multi-agent review and evidence check using qortara-assure"
+  ],
+  "author": {
+    "name": "MythologIQ Labs, LLC",
+    "url": "https://qortara.com/"
+  },
+  "homepage": "https://qortara.com/logic/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MythologIQ-Labs-LLC/qortara-logic-plugin"
+  }
+}

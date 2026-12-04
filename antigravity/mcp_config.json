@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "qortara-logic": {
+      "url": "https://api.qortara.com/mcp"
+    }
+  }
+}
