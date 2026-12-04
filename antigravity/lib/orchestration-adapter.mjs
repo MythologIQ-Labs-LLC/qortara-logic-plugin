@@ -305,8 +305,12 @@ export function planGovernedExecution({
     logicalRoleSeparation,
     principalIdentityStatus: 'AGENT_PRINCIPAL_NOT_ESTABLISHED',
     governanceQualifiedIndependence: false,
-    note: 'Caller-supplied actorId checks logical role separation only; authenticated principal identity requires verified host/owner binding.'
+    separateSessionReviewHandoffRequired: true,
+    note: 'Caller-supplied actorId checks logical role separation only; authenticated principal identity requires verified host/owner binding and separate-session review handoff.'
   };
+
+  const scopeValidationLimitation =
+    'Supplied-inventory path/alias validation only; does not inspect live OS filesystem symlinks, mount points, or repository custody.';
 
   const subagentsSupported = hostCapabilities.subagents === 'supported';
   if (!subagentsSupported) {
@@ -317,6 +321,7 @@ export function planGovernedExecution({
       executionMode: 'serial_fallback',
       baseRevision,
       reviewSeparation,
+      scopeValidationLimitation,
       waves: serialWaves
     };
   }
@@ -334,6 +339,7 @@ export function planGovernedExecution({
     executionMode: 'bounded_parallel',
     baseRevision,
     reviewSeparation,
+    scopeValidationLimitation,
     waves: boundedWaves
   };
 }

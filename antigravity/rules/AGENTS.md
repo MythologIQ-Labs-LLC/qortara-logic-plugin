@@ -19,6 +19,6 @@
 
 ## Resource-Aware Execution
 - Support three explicit optimization strategies: `speed-first`, `cost-first`, and `balanced`.
-- Account separately for Antigravity's Google (Gemini) usage pool, Antigravity's Claude usage pool, five-hour and weekly limits, and Qortara Logic MCP usage (distinguishing free tier, prepaid credits, and unavailable quota). Never assume pools are interchangeable; zero prepaid credits do not imply MCP is unavailable when free-tier or unknown quota remains.
+- Account separately for Antigravity's Google (`Gemini models` / `antigravity_gemini`) usage pool, Antigravity's non-Gemini (`Claude and GPT models` / `antigravity_claude_gpt`) usage pool, five-hour and weekly limits, and Qortara Logic MCP usage (distinguishing free tier, prepaid credits, and unavailable quota). Never assume pools are interchangeable; model selection in host UI does not establish orchestrator delegation support; zero prepaid credits do not imply MCP is unavailable when free-tier or unknown quota remains.
 - Unknown or stale quota telemetry stays explicitly `unknown`; never invent percentages, scrape credentials, or silently substitute providers.
 - Mandatory security, governance, and evidence gate requirements remain preserved regardless of optimization strategy; resource allocation does not attest gate execution.

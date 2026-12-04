@@ -1,5 +1,12 @@
 export const STRATEGIES = ['speed-first', 'cost-first', 'balanced'];
-export const POOL_IDS = ['antigravity_gemini', 'antigravity_claude', 'qortara_mcp'];
+export const POOL_IDS = ['antigravity_gemini', 'antigravity_claude_gpt', 'antigravity_claude', 'qortara_mcp'];
+
+const POOL_LABELS = {
+  antigravity_gemini: 'Gemini models',
+  antigravity_claude_gpt: 'Claude and GPT models',
+  antigravity_claude: 'Claude and GPT models',
+  qortara_mcp: 'Qortara Logic MCP'
+};
 
 const VALID_FRESHNESS = new Set(['host_reported', 'user_supplied']);
 const DEFAULT_MAX_TELEMETRY_AGE_MS = 15 * 60 * 1000;
@@ -244,9 +251,16 @@ export function evaluateResourceAllocation({
   if (!geminiNorm.valid) {
     return { status: 'BLOCKED', reasonCode: 'INVALID_TELEMETRY', detail: geminiNorm.reason, pool: 'antigravity_gemini', ...gateMetadata };
   }
-  const claudeNorm = normalizeHostPoolTelemetry(telemetry.antigravity_claude, nowMs, maxTelemetryAgeMs);
-  if (!claudeNorm.valid) {
-    return { status: 'BLOCKED', reasonCode: 'INVALID_TELEMETRY', detail: claudeNorm.reason, pool: 'antigravity_claude', ...gateMetadata };
+  const claudeGptInput = telemetry.antigravity_claude_gpt ?? telemetry.antigravity_claude;
+  const claudeGptNorm = normalizeHostPoolTelemetry(claudeGptInput, nowMs, maxTelemetryAgeMs);
+  if (!claudeGptNorm.valid) {
+    return {
+      status: 'BLOCKED',
+      reasonCode: 'INVALID_TELEMETRY',
+      detail: claudeGptNorm.reason,
+      pool: telemetry.antigravity_claude_gpt !== undefined ? 'antigravity_claude_gpt' : 'antigravity_claude',
+      ...gateMetadata
+    };
   }
   const mcpNorm = normalizeMcpPoolTelemetry(telemetry.qortara_mcp, nowMs, maxTelemetryAgeMs);
   if (!mcpNorm.valid) {
@@ -255,8 +269,14 @@ export function evaluateResourceAllocation({
 
   const observedPools = {
     antigravity_gemini: geminiNorm.pool,
-    antigravity_claude: claudeNorm.pool,
+    antigravity_claude_gpt: claudeGptNorm.pool,
+    antigravity_claude: claudeGptNorm.pool,
     qortara_mcp: mcpNorm.pool
+  };
+
+  const modelSelectionSemantics = {
+    selectableDoesNotImplyDelegatable: true,
+    note: 'Model selection in host UI does not establish orchestrator delegation support.'
   };
 
   const profile = { ...MODEL_PROFILES[strategy] };
@@ -276,10 +296,12 @@ export function evaluateResourceAllocation({
       status: 'EXHAUSTED_PAUSE',
       strategy,
       preferredPool,
+      poolLabel: POOL_LABELS[preferredPool],
       observedPools,
       mcpQuotaState,
       autoSubstitutedProvider: false,
       recommendedModels: profile,
+      modelSelectionSemantics,
       ...gateMetadata
     };
   }
@@ -288,8 +310,8 @@ export function evaluateResourceAllocation({
     preferredPool !== 'qortara_mcp' &&
     (observedPools[preferredPool].freshness === 'unknown' ||
       observedPools[preferredPool].freshness === 'stale' ||
-      (observedPools[preferredPool].fiveHourRemainingPct === 'unknown' &&
-        observedPools[preferredPool].weeklyRemainingPct === 'unknown'));
+      observedPools[preferredPool].fiveHourRemainingPct === 'unknown' ||
+      observedPools[preferredPool].weeklyRemainingPct === 'unknown');
 
   const mcpUnknown =
     mcpQuotaState === 'unknown' ||
@@ -300,10 +322,12 @@ export function evaluateResourceAllocation({
     status: selectedUnknown || mcpUnknown ? 'PROCEED_WITH_UNKNOWN_QUOTA' : 'READY',
     strategy,
     preferredPool,
+    poolLabel: POOL_LABELS[preferredPool],
     observedPools,
     mcpQuotaState,
     autoSubstitutedProvider: false,
     recommendedModels: profile,
+    modelSelectionSemantics,
     ...gateMetadata
   };
 }

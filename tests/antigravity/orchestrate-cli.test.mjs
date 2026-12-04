@@ -77,3 +77,29 @@ test('qortara-orchestrate CLI rejects prototype commands and malformed or non-ob
     assert.ok(failed, `Expected CLI to exit non-zero for ${cmd} / ${body}`);
   }
 });
+
+test('qortara-orchestrate CLI refuses incomplete/open stdin on timeout with STDIN_TIMEOUT', async () => {
+  const { spawn } = await import('node:child_process');
+  const res = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cliScript, 'plan'], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, QORTARA_ORCHESTRATE_TIMEOUT_MS: '150' }
+    });
+    let out = '';
+    child.stdout.on('data', d => { out += d; });
+    const killer = setTimeout(() => {
+      child.kill();
+      reject(new Error('CLI hung on open stdin'));
+    }, 2000);
+    child.on('exit', code => {
+      clearTimeout(killer);
+      resolve({ code, out: out.trim() });
+    });
+    // Write complete-looking JSON without closing stdin (no EOF)
+    child.stdin.write('{"baseRevision":"abc1234","tasks":[]}');
+  });
+  assert.equal(res.code, 1);
+  const parsed = JSON.parse(res.out);
+  assert.equal(parsed.status, 'BLOCKED');
+  assert.equal(parsed.reasonCode, 'STDIN_TIMEOUT');
+});

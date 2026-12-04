@@ -9,9 +9,11 @@ Qortara Logic provides an advisory resource-policy evaluator (`antigravity/lib/r
 
 ## Independent Usage Pools & Windows
 Never treat usage pools as interchangeable:
-- `antigravity_gemini` — Google Gemini model allowance exposed by Antigravity (tracked across `5h` and `weekly` windows where reported).
-- `antigravity_claude` — Claude model allowance exposed within Antigravity (tracked across `5h` and `weekly` windows where reported; distinct from direct Claude Code entitlements).
+- `antigravity_gemini` — Google Gemini model allowance (`Gemini models`) exposed by Antigravity (tracked across `5h` and `weekly` windows where reported).
+- `antigravity_claude_gpt` (alias `antigravity_claude`) — Non-Gemini model allowance (`Claude and GPT models`) exposed within Antigravity (tracked across `5h` and `weekly` windows where reported; distinct from direct Claude Code entitlements).
 - `qortara_mcp` — Qortara Logic hosted MCP usage, distinguishing `freeTierRemaining`, `prepaidCreditsRemaining`, and `mcpAvailable`. Zero `prepaidCreditsRemaining` does **not** imply hosted MCP is unavailable when `freeTierRemaining > 0` or `freeTierRemaining === 'unknown'`.
+
+Note: Host model selection (`selectableDoesNotImplyDelegatable: true`) does not establish orchestrator delegation support. If either the `5h` or `weekly` host window is `unknown`, the evaluator returns `PROCEED_WITH_UNKNOWN_QUOTA` rather than `READY`.
 
 ## Telemetry & Exhaustion Rules
 - **Strict validation**: Telemetry `observedAt` timestamps are checked for validity, future skew, and staleness (default 15 minutes); numeric metrics are checked for finite, non-negative values and `[0, 100]` bounds for percentages.

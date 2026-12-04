@@ -4,6 +4,7 @@ import { planGovernedExecution, validateHandoff } from '../lib/orchestration-ada
 import { evaluateResourceAllocation } from '../lib/resource-policy.mjs';
 
 const MAX_STDIN_BYTES = 64 * 1024;
+const STDIN_TIMEOUT_MS = Number.parseInt(process.env.QORTARA_ORCHESTRATE_TIMEOUT_MS || '1000', 10);
 const COMMANDS = {
   capabilities: discoverHostCapabilities,
   plan: planGovernedExecution,
@@ -11,45 +12,43 @@ const COMMANDS = {
   resource: evaluateResourceAllocation
 };
 
-function readStdinBounded() {
+function readStdinStrict() {
   return new Promise(resolve => {
     const chunks = [];
     let totalBytes = 0;
     let settled = false;
-    let overflowed = false;
 
-    const finish = val => {
+    const finish = outcome => {
       if (!settled) {
         settled = true;
         stdin.pause();
         stdin.destroy();
-        resolve({ raw: val, overflowed });
+        resolve(outcome);
       }
     };
 
     const timer = setTimeout(() => {
-      finish(Buffer.concat(chunks).toString('utf8'));
-    }, 1000);
+      finish({ ok: false, reasonCode: 'STDIN_TIMEOUT' });
+    }, Number.isFinite(STDIN_TIMEOUT_MS) && STDIN_TIMEOUT_MS > 0 ? STDIN_TIMEOUT_MS : 1000);
     timer.unref();
 
     stdin.on('data', chunk => {
       const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
       totalBytes += buf.length;
       if (totalBytes > MAX_STDIN_BYTES) {
-        overflowed = true;
         clearTimeout(timer);
-        finish('');
+        finish({ ok: false, reasonCode: 'STDIN_LIMIT_EXCEEDED' });
         return;
       }
       chunks.push(buf);
     });
     stdin.on('end', () => {
       clearTimeout(timer);
-      finish(Buffer.concat(chunks).toString('utf8'));
+      finish({ ok: true, raw: Buffer.concat(chunks).toString('utf8') });
     });
     stdin.on('error', () => {
       clearTimeout(timer);
-      finish('');
+      finish({ ok: false, reasonCode: 'STDIN_READ_ERROR' });
     });
   });
 }
@@ -68,13 +67,14 @@ async function main() {
     return;
   }
 
-  const { raw, overflowed } = await readStdinBounded();
-  if (overflowed) {
-    stdout.write(JSON.stringify({ status: 'BLOCKED', reasonCode: 'STDIN_LIMIT_EXCEEDED' }) + '\n');
+  const stdinResult = await readStdinStrict();
+  if (!stdinResult.ok) {
+    stdout.write(JSON.stringify({ status: 'BLOCKED', reasonCode: stdinResult.reasonCode }) + '\n');
     process.exitCode = 1;
     return;
   }
 
+  const raw = stdinResult.raw;
   let input = {};
   if (raw.trim()) {
     try {

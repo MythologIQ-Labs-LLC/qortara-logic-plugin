@@ -184,6 +184,8 @@ test('orchestration adapter distinguishes logical role separation from authentic
   assert.equal(plan.reviewSeparation.logicalRoleSeparation, 'satisfied');
   assert.equal(plan.reviewSeparation.principalIdentityStatus, 'AGENT_PRINCIPAL_NOT_ESTABLISHED');
   assert.equal(plan.reviewSeparation.governanceQualifiedIndependence, false);
+  assert.equal(plan.reviewSeparation.separateSessionReviewHandoffRequired, true);
+  assert.match(plan.scopeValidationLimitation, /Supplied-inventory path\/alias validation only/);
 });
 
 test('orchestration adapter refuses overlapping or case-colliding write scopes and duplicate dispatch', () => {
@@ -278,6 +280,7 @@ test('resumable checkpoint preserves source-bound state on cancellation or failu
 test('resource policy validates telemetry, distinguishes free vs paid MCP credits, and never claims gate attestation', () => {
   assert.deepEqual(STRATEGIES, ['speed-first', 'cost-first', 'balanced']);
   assert.ok(POOL_IDS.includes('antigravity_gemini'));
+  assert.ok(POOL_IDS.includes('antigravity_claude_gpt'));
   assert.ok(POOL_IDS.includes('antigravity_claude'));
   assert.ok(POOL_IDS.includes('qortara_mcp'));
 
@@ -357,4 +360,18 @@ test('resource policy validates telemetry, distinguishes free vs paid MCP credit
   });
   assert.equal(bothZero.status, 'EXHAUSTED_PAUSE');
   assert.equal(bothZero.mcpQuotaState, 'exhausted');
+
+  // Single unknown host window (5h known, weekly unknown) must NOT return READY
+  const singleUnknownWindow = evaluateResourceAllocation({
+    strategy: 'balanced',
+    preferredPool: 'antigravity_claude_gpt',
+    nowMs,
+    telemetry: {
+      antigravity_claude_gpt: { fiveHourRemainingPct: 80, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' },
+      qortara_mcp: { freeTierRemaining: 10, prepaidCreditsRemaining: 10, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' }
+    }
+  });
+  assert.equal(singleUnknownWindow.status, 'PROCEED_WITH_UNKNOWN_QUOTA');
+  assert.equal(singleUnknownWindow.poolLabel, 'Claude and GPT models');
+  assert.equal(singleUnknownWindow.modelSelectionSemantics.selectableDoesNotImplyDelegatable, true);
 });

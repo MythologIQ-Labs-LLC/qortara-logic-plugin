@@ -24,7 +24,7 @@ Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
 | Evidence Reconciliation | `qortara-reconciler` | `flash` | `inherit` (read-only) | Verifies structural revision/digest/provenance match and captures resumable state. |
 
 ## Mandatory Guardrails
-1. **Logical separation vs principal identity**: Antigravity's native planner/executor handoff and caller-supplied `actorId` strings do NOT establish governance-qualified principal identity (`AGENT_PRINCIPAL_NOT_ESTABLISHED`).
-2. **Writable scope safety**: Every write task (including single-writer plans) must declare relative, non-overlapping `writablePaths`; absolute paths, drive-qualified paths, traversal (`..`), broad roots (`.`), wildcards, and unsafe filesystem aliases are refused.
+1. **Logical separation vs principal identity**: Antigravity's native planner/executor handoff and caller-supplied `actorId` strings do NOT establish governance-qualified principal identity (`AGENT_PRINCIPAL_NOT_ESTABLISHED`); explicit separate-session review handoff (`separateSessionReviewHandoffRequired: true`) is required.
+2. **Writable scope safety**: Every write task (including single-writer plans) must declare relative, non-overlapping `writablePaths`; absolute paths, drive-qualified paths, traversal (`..`), broad roots (`.`), wildcards, and unsafe filesystem aliases are refused. Note: path/alias checks validate supplied inventory only and do not inspect live OS filesystem symlinks, mount points, or repository custody.
 3. **Bounded execution**: Enforce explicit `maxConcurrency`, `maxFanOut`, `maxDepth`, and `maxRetries`. Do not double-orchestrate a host-native `/swarm` or `run_workflow` inside another orchestrator loop.
 4. **Honest fallback**: If subagents, `/swarm`, or `run_workflow` are unavailable in the active Antigravity surface or plan, fall back to `serial_fallback` or return `BLOCKED` if a gate requires unavailable authority.
