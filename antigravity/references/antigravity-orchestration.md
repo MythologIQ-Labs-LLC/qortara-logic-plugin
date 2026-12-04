@@ -1,0 +1,23 @@
+# Antigravity Native Orchestration Adapter
+
+This document defines how Qortara Logic's host-neutral governance semantics map onto Google Antigravity's native orchestration primitives without introducing a competing orchestration engine.
+
+## Ownership Split
+- **Qortara Logic owns**: governance decisions, work decomposition constraints, dependency DAG, disjoint writable scope, authority boundaries, evidence requirements, and acceptance criteria.
+- **Google Antigravity owns**: agent spawning (`invoke_subagent`, `/swarm`, `run_workflow`), native planner/executor execution, scheduling, model selection, workspace isolation (`inherit`, `share`, `branch`), and cancellation.
+
+## Native Role Mapping
+| Qortara Role | Antigravity Agent | Default Model | Workspace Mode | Authority / Separation |
+| --- | --- | --- | --- | --- |
+| Architecture & Planning | `qortara-architect` | `pro` | `inherit` (read-only) | Decomposes DAG, assigns disjoint writable scopes; never self-approves protected ops. |
+| Governance & Risk | `qortara-governor` | `pro` | `inherit` (read-only) | Calls hosted Qortara MCP (`qortara_capabilities`, `qortara_policy_evaluate`, etc.). |
+| Implementation | `qortara-implementer` | `inherit` | `share` or `branch` | Writes only within assigned disjoint `writablePaths`. |
+| Independent Review | `qortara-reviewer` | `pro` | `inherit` (read-only) | Adversarial code & security review; must have distinct `actorId` from implementer. |
+| Testing & Qualification | `qortara-verifier` | `flash` | `inherit` / isolated | Executes test suites and conformance checks; reports raw receipts. |
+| Evidence Reconciliation | `qortara-reconciler` | `flash` | `inherit` (read-only) | Verifies revision/digest alignment and captures resumable state on pause/cancel. |
+
+## Mandatory Guardrails
+1. **No planner/executor self-review**: Antigravity's native planner/executor handoff does NOT satisfy Qortara's independent review gate for high-risk or protected changes.
+2. **Disjoint write ownership**: Parallel `qortara-implementer` lanes must have non-overlapping `writablePaths` and use `share` or `branch` workspace isolation.
+3. **Bounded execution**: Enforce explicit `maxConcurrency`, `maxFanOut`, `maxDepth`, and `maxRetries`. Do not double-orchestrate a host-native `/swarm` or `run_workflow` inside another orchestrator loop.
+4. **Honest fallback**: If subagents, `/swarm`, or `run_workflow` are unavailable in the active Antigravity surface or plan, fall back to `serial_fallback` or return `BLOCKED` if a gate requires unavailable authority.

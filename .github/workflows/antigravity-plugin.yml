@@ -1,0 +1,35 @@
+name: Antigravity plugin qualification
+
+on:
+  pull_request:
+    paths:
+      - 'antigravity/**'
+      - 'tests/antigravity/**'
+      - '.github/workflows/antigravity-plugin.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'antigravity/**'
+      - 'tests/antigravity/**'
+      - '.github/workflows/antigravity-plugin.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  antigravity-qualification:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Run Antigravity plugin manifest, hook, orchestration, and non-interference tests
+        run: node --test tests/antigravity/*.test.mjs
+      - name: Verify existing Claude/root plugin contract remains intact
+        run: node --test tools/plugin-contract.test.mjs
