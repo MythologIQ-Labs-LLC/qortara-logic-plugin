@@ -1,0 +1,33 @@
+# Claude Code native integration
+
+This edition adds three native roles: delivery-planner, delivery-implementer and evidence-reviewer. Invoke them through Claude's agent selection or ask the lead to delegate a bounded task. The planner and reviewer have read-oriented host tools plus Qortara MCP discovery; implementation inherits normal host permissions. No role changes the user's approval settings. Same-session review is advisory, not independent release approval.
+
+The SessionStart command runs the bundled Node script (Node.js 22+ on PATH) at startup, resume, clear, compaction and fork. It prints fixed advisory context, ignores stdin, reads no customer files and makes no network calls. It neither authenticates nor consumes a hosted unit. Missing Node causes host hook execution errors on matching events; the five skills and MCP remain usable. Install Node.js 22+ or disable the hooks to avoid those errors. The optional File change review setting defaults to off. In /config, advisory adds a local reminder before native file-write tools; confirm requests a Claude Code permission prompt for those tools. Neither mode grants permission or makes a canonical policy decision. It does not cover shell commands or other tools, and disabled, failed or unsupported hooks do not establish a gate. This is not repository-specific enforcement. Claude Code 2.1.323+ is the intended support floor for exec-form hooks; the manifest's engines declaration is advisory and older hosts may still load the plugin. Native support is determined by tested behavior. Use /hooks and /agents in Claude Code to inspect discovery; use /mcp to authenticate and discover capabilities. Actual user-authorized MCP calls use the existing service and applicable quotas.
+
+For parallel delivery, the lead assigns non-overlapping file scope and exact base, keeps shared dependencies sequential, and requests revision-bound test evidence. A lead must resolve conflicts and verify the integrated result before any separately authorized merge or release. This is not a promise of autonomous or independent approval.
+
+Install/update using the existing README instructions. Uninstall using Claude's plugin manager; this hook creates no files or persistent state. No additional server or local engine is installed. Native host support and actual permission behavior require real Claude Code qualification.
+
+## Execution observations
+
+Optional Execution evidence reminders (off by default) add short host-reported completion, failure or interruption observations for Bash, PowerShell and native file-write tools. Enable in plugin configuration. A bounded 256 KiB input is parsed in memory; only the allowlisted tool name, fixed outcome label and valid duration are emitted to Claude's context. Malformed, mismatched and oversized events are omitted with a fixed warning. No raw command, path, tool response, error, transcript or identifier is emitted. No file writes, persistent plugin ledger or hosted requests are made. Claude may retain the injected context according to its own session handling. Tool completion is not proof of successful tests, correct files or accepted gates; use actual results and authorized evidence via Assure. Permission denials and validation failures before execution are not covered. This is context assistance, not comprehensive monitoring or independent evidence custody.
+
+## Scoped completion review
+
+Optional Scoped delivery completion review (off by default) checks an explicit handoff line `QORTARA DELIVERY: COMPLETE` in Stop or SubagentStop. Use five separate nonempty lines: Revision:, Acceptance:, Verification:, Review:, Blockers: none. Use actual receipts and mark incomplete work `QORTARA DELIVERY: BLOCKED` or `QORTARA DELIVERY: PARTIAL` instead. Duplicate fields, known placeholders and outstanding blockers are not a complete handoff. The hook requests a corrective continuation only when Claude explicitly reports stop_hook_active=false; on repeat or unknown continuation state it emits a warning instead. This limits repeated intervention but is not a global retry budget. TaskCompleted only warns for task subjects beginning [QORTARA]; it does not block or certify task closure. The hooks inspect up to 256 KiB of event input in memory, never reflect message text or identifiers, make no external calls and do not read transcripts or execute tests. A structurally complete handoff is NOT verified evidence or authorization; actual review, receipt authenticity and gate evaluation remain separate. Ordinary conversation is unaffected unless the explicit marker is present.
+
+## Parallel delivery
+
+Use `/qortara-logic:parallel-delivery` for an explicitly authorized initiative. See [host-only preflight and worktree boundaries](parallel-delivery.md). The preflight checks lane structure without granting authority or dispatching work; verify the exact worktree base before editing. Existing five shared workflows and canonical policy remain unchanged.
+
+Hook options are read from the host-exported CLAUDE_PLUGIN_OPTION_ variables. Missing options default to off in the scripts, independently of the settings UI. These settings are user preferences, not security authority or tamper-resistant enforcement.
+
+## Context compaction continuity
+
+Optional (off by default) Governance continuity during context compaction supplies fixed PreCompact summary instructions to preserve scope, authority references, revisions, lanes, outstanding obligations, blockers and next actions. SessionStart with the compact matcher adds a reminder to reconcile the summary against authorized records before resuming work. It does not block compaction, read the transcript, inspect the generated summary, persist a ledger, or send a hosted request. No additional PostCompact handler is needed: Claude discards systemMessage and continue at that event, and SessionStart provides the supported post-compaction context injection. This is advisory continuity, not durable evidence or authoritative memory. Actual compaction behavior requires native host acceptance.
+
+## Explicit hosted checkpoint
+
+Use `/qortara-logic:governance-checkpoint` for a user-requested evaluation with the existing authenticated MCP. No automatic hosted evaluation is registered. See [host edition and release custody](host-editions.md) for the shared contract and independent release boundaries.
+
+For parallel delivery, the preflight format is inline in the command. The executable helper may require explicit plugin-directory access in restricted host sessions; stop on denial. Live worktree identity is checked before edits, including Git top level and registration, not HEAD alone. Never resume a completed or removed worktree agent.

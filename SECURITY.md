@@ -1,6 +1,6 @@
 # Security policy
 
-The public Qortara Logic plugin is a small distribution of Claude Code workflow instructions and an authenticated, read-only remote MCP configuration. The Qortara Logic engine runs in a separately governed private service; this repository does not include that engine.
+The public Qortara Logic plugin is a distribution of Claude Code workflow instructions, native subagents, an advisory session hook and an authenticated, read-only remote MCP configuration. The Qortara Logic engine runs in a separately governed private service; this repository does not include that engine.
 
 ## Report a vulnerability
 
@@ -14,4 +14,14 @@ The distribution is currently in pre-release qualification. Version support info
 
 ## Security boundaries
 
-The public plugin contains no local execution hooks, launch scripts or privileged agents. Its remote MCP configuration points to `https://api.qortara.com/mcp` and uses normal OAuth authentication. The hosted evaluator reads only the arguments supplied by the AI host; it does not grant permission to edit repositories, access local files, deploy or release software.
+The SessionStart and optional PreToolUse hooks execute only their bundled Node scripts, print fixed advisory context or request confirmation for native file-write tools, and do not read input or project data, write files or make network calls. File-change review is off by default and cannot grant permissions. The bundled agents use normal Claude Code permissions; they do not grant themselves authority. See [native integration](references/claude-native.md). Its remote MCP configuration points to `https://api.qortara.com/mcp` and uses normal OAuth authentication. The hosted evaluator reads only the arguments supplied by the AI host; it does not grant permission to edit repositories, access local files, deploy or release software.
+
+The optional execution observation hooks parse a maximum of 256 KiB of host-event input in memory. They emit only a fixed outcome, an allowlisted tool name and an optional validated duration to Claude's context; no raw payload, identifiers, project files, credentials or errors are emitted. No persistent plugin ledger or external transmission is implemented by the hooks. Claude's normal session context handling still applies. Disabled by default.
+
+Optional completion review reads bounded host event input in memory and checks explicit completion marker and field presence. It emits fixed feedback only, never raw final messages, task subjects, identifiers or transcripts. It requests at most one corrective continuation per host-reported continuation sequence; it neither executes tests nor approves work. Off by default.
+
+The optional host-only parallel delivery preflight consumes bounded plan JSON via stdin and reports structural checks only. It performs no repository reads, writes, subprocesses, external requests or approvals. Native agent worktree isolation and permissions remain host-owned and must be verified before edits.
+
+Optional hook settings are read from the host-exported option variables; missing values default to off. They are user preferences rather than a security boundary. Node.js 22+ must be present to run the scripts; missing Node produces host errors without establishing any gate.
+
+Optional compaction continuity emits fixed instructions to Claude's summary and session context; it does not read transcript content, compaction summaries, or custom instructions, store anything, or make network requests. It never blocks compaction. The host's own context retention policy still applies.

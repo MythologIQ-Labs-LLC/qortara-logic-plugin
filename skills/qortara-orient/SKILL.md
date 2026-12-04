@@ -22,4 +22,4 @@ Report the route (`INITIALIZE`, `REPAIR / MAINTAIN`, `MAINTAIN`, `BLOCKED`), obs
 
 ### Initialization uses the existing Govern handoff
 
-Do not add an initialization skill. Orient identifies INITIALIZE, REPAIR / MAINTAIN, MAINTAIN or BLOCKED, then delegates canonical initialization/template retrieval to Govern's **qortara_repository_init** workflow when that tool is actually exposed by the hosted MCP. The authorized host independently inventories source, makes owner-approved non-overwriting changes and verifies readback. Missing native checks and unaccepted governance decisions remain unqualified.
+Do not add an initialization skill. Orient identifies INITIALIZE, REPAIR / MAINTAIN, MAINTAIN or BLOCKED, then delegates canonical initialization/template retrieval to Govern's **qortara_repository_prepare** workflow when that tool is actually exposed by the hosted MCP. The authorized host independently inventories source, makes owner-approved non-overwriting changes and verifies readback. Missing native checks and unaccepted governance decisions remain unqualified.

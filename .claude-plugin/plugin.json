@@ -1,7 +1,7 @@
 {
   "name": "qortara-logic",
   "displayName": "Qortara Logic",
-  "version": "0.2.0",
+  "version": "0.3.0-alpha.9",
   "description": "Plan and check AI-assisted software work against the rules and evidence you supply, using Qortara Logic's hosted, read-only evaluator. Results are informational; your own tools make any change.",
   "author": {
     "name": "MythologIQ Labs, LLC",
@@ -9,6 +9,60 @@
   },
   "homepage": "https://qortara.com/logic/",
   "license": "LicenseRef-Qortara-Logic-Plugin",
-  "keywords": ["policy evaluation", "evidence checks", "gate artifacts", "framework mapping", "software delivery", "mcp"],
-  "icon": "./assets/qortara-logic.png"
+  "keywords": [
+    "policy evaluation",
+    "evidence checks",
+    "gate artifacts",
+    "framework mapping",
+    "software delivery",
+    "mcp"
+  ],
+  "icon": "./assets/qortara-logic.png",
+  "engines": {
+    "claude-code": ">=2.1.323"
+  },
+  "userConfig": {
+    "write_review": {
+      "type": "string",
+      "title": "File change review",
+      "description": "Optional local review for Claude's native file-write tools. Off leaves host permissions unchanged; advisory adds context; confirm asks for host confirmation. No hosted evaluation or automatic authorization.",
+      "options": [
+        "off",
+        "advisory",
+        "confirm"
+      ],
+      "default": "off"
+    },
+    "execution_evidence": {
+      "type": "string",
+      "title": "Execution evidence reminders",
+      "description": "Optional bounded summaries of native tool completion and failure events in Claude's context. No raw tool data, file writes or hosted requests.",
+      "options": [
+        "off",
+        "on"
+      ],
+      "default": "off"
+    },
+    "completion_review": {
+      "type": "string",
+      "title": "Scoped delivery completion review",
+      "description": "Optional structural review of explicitly marked Qortara delivery handoffs. No automated approval, hosted request or test execution.",
+      "options": [
+        "off",
+        "on"
+      ],
+      "default": "off"
+    },
+    "compaction_continuity": {
+      "type": "string",
+      "title": "Governance continuity during context compaction",
+      "description": "Optional fixed instructions to retain delivery scope, revisions, blockers and evidence references across context compaction. No transcript reading, storage or hosted requests.",
+      "options": [
+        "off",
+        "on"
+      ],
+      "default": "off"
+    }
+  },
+  "privacyPolicyUrl": "https://qortara.com/legal/logic-privacy"
 }
