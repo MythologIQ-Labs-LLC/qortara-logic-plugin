@@ -63,8 +63,9 @@ Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
 - `antigravity/lib/*.mjs` and `antigravity/scripts/qortara-orchestrate.mjs` are **advisory utilities**, not host-enforced orchestration controls.
 - Caller-supplied `actorId` strings check logical role separation only (`AGENT_PRINCIPAL_NOT_ESTABLISHED`); native subagent review within the same session is not an externally authenticated GitHub/Qortara owner approval.
 - Antigravity does not expose programmatic 5-hour or weekly quota percentages to plugins; unreported or stale quota telemetry is treated as `unknown`.
-- `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary until owner reconciliation.
-- `agy` CLI (`agy plugin validate --strict`) and interactive UI toggle/OAuth sign-in were not available in this headless qualification environment; plugin loading was verified via the Language Server `GetAllPlugins` RPC.
+- `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary until owner admission of the separate `SECURITY.md` amendment PR (#17).
+- Installed plugin custom agents (`agents/*.md`) run in Antigravity's read-only toolset without `run_command`; `qortara-governor` can inspect files and invoke live Qortara MCP tools directly, while shell verification commands (`node --test`) must run in a shell-enabled parent session.
+- `agy` CLI (`agy plugin validate --strict`) and interactive UI toggle were not available in this headless qualification environment; plugin loading, multi-file upgrade, uninstall, and clean reinstall were verified via the Language Server `GetAllPlugins` RPC, and live OAuth + authenticated `qortara_capabilities` were verified in an interactive session.
 
 ## Troubleshooting
 - **Tools not appearing**: Confirm the plugin is enabled in Customizations, check **Additional Options (...) > MCP Servers** for `qortara-logic`, and complete OAuth sign-in if prompted.
