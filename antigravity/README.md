@@ -51,7 +51,7 @@ Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
   - `code_challenge_methods_supported`: `["S256"]`
   - `registration_endpoint`: `https://auth.qortara.com/oauth/register` (RFC 7591 Dynamic Client Registration)
 - Antigravity's documented OAuth callback URL is `https://antigravity.google/oauth-callback`.
-- Complete OAuth sign-in via Antigravity's interactive MCP authentication prompt, then run `qortara_capabilities` to discover live hosted tools and workflows. Interactive OAuth sign-in and live authenticated `qortara_capabilities` execution remain to be qualified in an interactive UI session.
+- Complete OAuth sign-in via Antigravity's interactive MCP authentication prompt, then run `qortara_capabilities` to discover live hosted tools and workflows. (Interactive OAuth sign-in and live authenticated `qortara_capabilities`, `qortara_policy_evaluate`, `qortara_verdict_parse`, `qortara_repository_prepare`, and `qortara_delivery_assess` calls have been verified on `https://api.qortara.com/mcp`.)
 
 ## Upgrade, Disablement, and Uninstall
 - **Upgrade**: Pull the latest `antigravity/` directory (or update `~/.gemini/config/plugins/qortara-logic/`). Per Antigravity's plugin documentation, user enable/disable preferences are stored in `config.json` rather than inside the plugin directory.
@@ -63,7 +63,7 @@ Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
 - `antigravity/lib/*.mjs` and `antigravity/scripts/qortara-orchestrate.mjs` are **advisory utilities**, not host-enforced orchestration controls.
 - Caller-supplied `actorId` strings check logical role separation only (`AGENT_PRINCIPAL_NOT_ESTABLISHED`); native subagent review within the same session is not an externally authenticated GitHub/Qortara owner approval.
 - Antigravity does not expose programmatic 5-hour or weekly quota percentages to plugins; unreported or stale quota telemetry is treated as `unknown`.
-- `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary until owner admission of the separate `SECURITY.md` amendment PR (#17).
+- `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary; separate `SECURITY.md` amendment PR #17 reconciles shipping disabled-by-default hooks, and enabling hooks by default requires separate owner authorization.
 - Installed plugin custom agents (`agents/*.md`) run in Antigravity's read-only toolset without `run_command`; `qortara-governor` can inspect files and invoke live Qortara MCP tools directly, while shell verification commands (`node --test`) must run in a shell-enabled parent session.
 - `agy` CLI (`agy plugin validate --strict`) and interactive UI toggle were not available in this headless qualification environment; plugin loading, multi-file upgrade, uninstall, and clean reinstall were verified via the Language Server `GetAllPlugins` RPC, and live OAuth + authenticated `qortara_capabilities` were verified in an interactive session.
 

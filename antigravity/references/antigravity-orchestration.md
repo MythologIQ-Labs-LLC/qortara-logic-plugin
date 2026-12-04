@@ -18,9 +18,9 @@ Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
 | --- | --- | --- | --- | --- |
 | Architecture & Planning | `qortara-architect` | `pro` | `inherit` (read-only) | Decomposes DAG, assigns disjoint writable scopes; never self-approves protected ops. |
 | Governance & Risk | `qortara-governor` | `pro` | `inherit` (read-only) | Calls hosted Qortara MCP (`qortara_capabilities`, `qortara_policy_evaluate`, etc.). |
-| Implementation | `qortara-implementer` | `inherit` | `share` or `branch` | Writes only within assigned disjoint `writablePaths`. |
+| Implementation | `qortara-implementer` | `inherit` | `share` or `branch` | Writes only within assigned disjoint `writablePaths` (or proposes scoped patches when running in read-only custom-agent toolset). |
 | Independent Review | `qortara-reviewer` | `pro` | `inherit` (read-only) | Adversarial code & security review; logical separation only (`AGENT_PRINCIPAL_NOT_ESTABLISHED`). |
-| Testing & Qualification | `qortara-verifier` | `flash` | `inherit` / isolated | Executes test suites and conformance checks; reports raw receipts. |
+| Testing & Qualification | `qortara-verifier` | `flash` | `inherit` / isolated | Executes test suites and conformance checks when `run_command` is available, or delegates shell checks to parent session. |
 | Evidence Reconciliation | `qortara-reconciler` | `flash` | `inherit` (read-only) | Verifies structural revision/digest/provenance match and captures resumable state. |
 
 ## Mandatory Guardrails
