@@ -260,6 +260,7 @@ test('paired pilot counts all attempts and overhead and never verifies a savings
   assert.equal(result.totals.adaptive.tokens,1400);
   assert.equal(result.totals.adaptive.attempts,7);
   assert.equal(result.reported_token_delta,800);assert.equal(result.reported_token_reduction_pct,36.36);
+  assert.equal(result.comparison_basis,'raw-token-volume-only');assert.equal(result.price_equivalent_assessed,false);
   for(const key of ['savings_verified','financial_savings_verified','acceptance_verified','receipt_authenticated','preregistration_verified','dispatch_authorized'])assert.equal(result[key],false);
 });
 test('paired pilot refuses cherry-picked cases, changed criteria and reused run evidence',()=>{
@@ -309,4 +310,22 @@ test('native write lanes use a single direct command and common fail-closed reco
   assert.match(command,/no automatic retry or alternate tool, shell, agent or encoding/);
   assert.match(command,/continue genuinely independent ready lanes/i);
   assert.match(await read('agents/evidence-reviewer.md'),/chronological custody evidence/);
+});
+
+
+test('custody chronology separates suspected deviations from confirmed unchecked mutations',async()=>{
+  const read=rel=>readFile(new URL('../'+rel,import.meta.url),'utf8');
+  const command=await read('commands/parallel-delivery.md'),implementer=await read('agents/delivery-implementer.md'),reviewer=await read('agents/evidence-reviewer.md');
+  for(const body of [command,implementer]){
+    assert.match(body,/own tool call and wait for its successful result before issuing exactly one mutation tool call/);
+    assert.match(body,/Never batch a check with a mutation/);
+  }
+  assert.match(command,/If direct evidence is unavailable, record NOT_ASSESSED/);
+  assert.match(command,/redundant batched check is a scheduling deviation/);
+  assert.match(command,/no intervening mutation or invalidating event/);
+  assert.match(command,/applicable review disposition before integration/);
+  assert.match(command,/never broaden permissions/i);
+  assert.match(command,/raw token-volume differences only/);
+  assert.match(implementer,/CUSTODY_REVIEW_REQUIRED/);
+  assert.match(reviewer,/Never credit an in-flight or same-batch check/);
 });

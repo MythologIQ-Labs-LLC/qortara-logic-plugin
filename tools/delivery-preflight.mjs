@@ -275,7 +275,7 @@ export function compareRoutingTrial(input){
     pairs:rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),totals,findings,
     reported_token_delta:comparable?totals.baseline.tokens-totals.adaptive.tokens:null,
     reported_token_reduction_pct:comparable?Math.round(10000*(1-totals.adaptive.tokens/totals.baseline.tokens))/100:null,
-    measurement_basis:'caller-supplied-paired-pilot',receipt_authenticated:false,preregistration_verified:false,
+    measurement_basis:'caller-supplied-paired-pilot',comparison_basis:'raw-token-volume-only',price_equivalent_assessed:false,receipt_authenticated:false,preregistration_verified:false,
     acceptance_verified:false,savings_verified:false,financial_savings_verified:false,dispatch_authorized:false};
 }
 
