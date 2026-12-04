@@ -279,6 +279,55 @@ export function compareRoutingTrial(input){
     acceptance_verified:false,savings_verified:false,financial_savings_verified:false,dispatch_authorized:false};
 }
 
+// Pure plan objective selection. Inputs are assertions, never authorization or enforced limits.
+export function selectDeliveryObjective(input){
+  const keys=(o,ks)=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
+  const hex=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
+  const id=x=>typeof x==="string"&&/^[a-z][a-z0-9-]{0,63}$/.test(x);
+  const int=(x,min)=>Number.isSafeInteger(x)&&x>=min&&x<=1000000000000;
+  const metric=(x,min)=>x===null||int(x,min);
+  const flags={authority_verified:false,qualification_verified:false,estimate_verified:false,dispatch_authorized:false,financial_cap_enforced:false,deadline_guaranteed:false,savings_verified:false,checks_deferred:0};
+  const invalid=code=>({status:"objective-invalid",code,...flags});
+  if(!keys(input,["schema","objective","price_basis","scope_sha256","acceptance_sha256","environment_sha256","authority_ref","limits","alternatives"])||input.schema!==1||
+    !["cost","speed","pareto"].includes(input.objective)||!["api-list-equivalent","actual-charge-estimate"].includes(input.price_basis)||
+    ![input.scope_sha256,input.acceptance_sha256,input.environment_sha256].every(hex)||
+    typeof input.authority_ref!=="string"||!input.authority_ref.trim()||input.authority_ref.length>256||
+    !keys(input.limits,["max_estimated_cost_microusd","max_estimated_elapsed_ms"])||
+    !metric(input.limits.max_estimated_cost_microusd,0)||!metric(input.limits.max_estimated_elapsed_ms,1)||
+    !Array.isArray(input.alternatives)||input.alternatives.length<1||input.alternatives.length>32)return invalid("invalid-objective-input");
+  const seen=new Set(),plans=new Set(),eligible=[],excluded=[];
+  const fields=["id","plan_sha256","scope_sha256","acceptance_sha256","environment_sha256","qualification","qualification_sha256","estimate_sha256","price_basis","estimated_cost_microusd","estimated_elapsed_ms","complete_plan_estimate","billing"];
+  for(const a of input.alternatives){
+    if(!keys(a,fields)||!id(a.id)||seen.has(a.id)||!hex(a.plan_sha256)||plans.has(a.plan_sha256)||
+      ![a.scope_sha256,a.acceptance_sha256,a.environment_sha256].every(hex)||
+      !["admitted","screened","failed","not-assessed"].includes(a.qualification)||
+      !(a.qualification_sha256===null||hex(a.qualification_sha256))||!(a.estimate_sha256===null||hex(a.estimate_sha256))||
+      !["api-list-equivalent","actual-charge-estimate"].includes(a.price_basis)||
+      !metric(a.estimated_cost_microusd,0)||!metric(a.estimated_elapsed_ms,1)||typeof a.complete_plan_estimate!=="boolean"||
+      !["included","paid","unknown"].includes(a.billing))return invalid("invalid-or-duplicate-alternative");
+    seen.add(a.id);plans.add(a.plan_sha256);
+    const reasons=[];
+    if(a.scope_sha256!==input.scope_sha256||a.acceptance_sha256!==input.acceptance_sha256||a.environment_sha256!==input.environment_sha256)reasons.push("incomparable-obligations-or-environment");
+    if(a.qualification!=="admitted"||!a.qualification_sha256)reasons.push("not-admitted");
+    if(!a.estimate_sha256||!a.complete_plan_estimate||a.estimated_cost_microusd===null||a.estimated_elapsed_ms===null)reasons.push("incomplete-estimate");
+    if(a.price_basis!==input.price_basis)reasons.push("incomparable-price-basis");
+    if(a.billing==="unknown")reasons.push("unknown-billing");
+    // Objective selection cannot establish authorization for a paid route.
+    if(a.billing==="paid")reasons.push("paid-route-requires-separate-authorization");
+    if(input.limits.max_estimated_cost_microusd!==null&&a.estimated_cost_microusd!==null&&a.estimated_cost_microusd>input.limits.max_estimated_cost_microusd)reasons.push("estimated-cost-limit");
+    if(input.limits.max_estimated_elapsed_ms!==null&&a.estimated_elapsed_ms!==null&&a.estimated_elapsed_ms>input.limits.max_estimated_elapsed_ms)reasons.push("estimated-time-limit");
+    if(reasons.length)excluded.push({id:a.id,reasons});else eligible.push({id:a.id,plan_sha256:a.plan_sha256,estimated_cost_microusd:a.estimated_cost_microusd,estimated_elapsed_ms:a.estimated_elapsed_ms});
+  }
+  const lex=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
+  const cost=(a,b)=>a.estimated_cost_microusd-b.estimated_cost_microusd||a.estimated_elapsed_ms-b.estimated_elapsed_ms||lex(a,b);
+  const speed=(a,b)=>a.estimated_elapsed_ms-b.estimated_elapsed_ms||a.estimated_cost_microusd-b.estimated_cost_microusd||lex(a,b);
+  const dominates=(a,b)=>a.estimated_cost_microusd<=b.estimated_cost_microusd&&a.estimated_elapsed_ms<=b.estimated_elapsed_ms&&(a.estimated_cost_microusd<b.estimated_cost_microusd||a.estimated_elapsed_ms<b.estimated_elapsed_ms);
+  const frontier=eligible.filter(b=>!eligible.some(a=>dominates(a,b))).sort(cost);
+  return {status:!frontier.length?"objective-blocked":input.objective==="pareto"?"objective-choice-required":"objective-proposed",objective:input.objective,price_basis:input.price_basis,
+    selected:!frontier.length||input.objective==="pareto"?null:[...frontier].sort(input.objective==="speed"?speed:cost)[0],frontier,excluded:excluded.sort(lex),
+    comparison_basis:"caller-supplied-complete-plan-estimates",...flags};
+}
+
 async function main() {
   const args=process.argv.slice(2);
   // Direct argument mode avoids scratch-file writes, pipes and shell redirection.
@@ -298,11 +347,11 @@ async function main() {
   let result;
   try {
     const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):args.length===1&&args[0]==='--reconcile-routing'?reconcileRouting(input):args.length===1&&args[0]==='--plan-trial'?planRoutingTrial(input):args.length===1&&args[0]==='--compare-trial'?compareRoutingTrial(input):fail('invalid-command');
+    result=args.length===0?preflight(input):args.length===1&&args[0]==='--worktree'?verifyWorktree(input):args.length===1&&args[0]==='--route'?routeAgents(input):args.length===1&&args[0]==='--reconcile-routing'?reconcileRouting(input):args.length===1&&args[0]==='--plan-trial'?planRoutingTrial(input):args.length===1&&args[0]==='--compare-trial'?compareRoutingTrial(input):args.length===1&&args[0]==='--select-objective'?selectDeliveryObjective(input):fail('invalid-command');
   }
   catch {result=fail('malformed-input');}
   console.log(JSON.stringify(result));
-  if(!['structurally-valid','worktree-observed','routing-proposed','routing-reconciled','trial-planned','trial-reconciled'].includes(result.status))process.exitCode=2;
+  if(!['structurally-valid','worktree-observed','routing-proposed','routing-reconciled','trial-planned','trial-reconciled','objective-proposed','objective-choice-required'].includes(result.status))process.exitCode=2;
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().catch(()=>{console.log(JSON.stringify(fail('input-unavailable')));process.exitCode=2;});

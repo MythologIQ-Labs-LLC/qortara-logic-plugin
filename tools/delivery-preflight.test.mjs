@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { preflight, verifyWorktree, routeAgents, reconcileRouting, planRoutingTrial, compareRoutingTrial } from './delivery-preflight.mjs';
+import { preflight, verifyWorktree, routeAgents, reconcileRouting, planRoutingTrial, compareRoutingTrial, selectDeliveryObjective } from './delivery-preflight.mjs';
 
 const lane=(id,paths,depends_on=[])=>({id,paths,depends_on,checks:['targeted check']});
 const sample=()=>({schema:1,mode:'standard',base_revision:'a'.repeat(40),profile_ref:null,authority_ref:'owner decision',
@@ -328,4 +328,32 @@ test('custody chronology separates suspected deviations from confirmed unchecked
   assert.match(command,/raw token-volume differences only/);
   assert.match(implementer,/CUSTODY_REVIEW_REQUIRED/);
   assert.match(reviewer,/Never credit an in-flight or same-batch check/);
+});
+
+
+// Synthetic complete-plan estimates, not measured model performance.
+test('delivery objectives choose different qualified alternatives and expose the frontier',()=>{
+ const hex=n=>n.toString(16).padStart(64,"0");const alt=(id,n,cost,time)=>({id,plan_sha256:hex(n),scope_sha256:hex(1),acceptance_sha256:hex(2),environment_sha256:hex(3),qualification:"admitted",qualification_sha256:hex(n+100),estimate_sha256:hex(n+200),price_basis:"api-list-equivalent",estimated_cost_microusd:cost,estimated_elapsed_ms:time,complete_plan_estimate:true,billing:"included"});const sample=()=>({schema:1,objective:"cost",price_basis:"api-list-equivalent",scope_sha256:hex(1),acceptance_sha256:hex(2),environment_sha256:hex(3),authority_ref:"synthetic owner",limits:{max_estimated_cost_microusd:null,max_estimated_elapsed_ms:null},alternatives:[alt("cheap",10,50,200),alt("fast",11,100,100),alt("dominated",12,150,300)]});
+ const controls=[];const check=(name,fn)=>{assert.ok(fn(),name);controls.push(name);};
+ check("cost",()=>selectDeliveryObjective(sample()).selected.id==="cheap");
+ check("speed",()=>selectDeliveryObjective({...sample(),objective:"speed"}).selected.id==="fast");
+ check("pareto",()=>(()=>{const x=selectDeliveryObjective({...sample(),objective:"pareto"});return x.selected===null&&x.frontier.length===2&&x.status==="objective-choice-required"})());
+ check("time-ceiling",()=>(()=>{const x=sample();x.limits.max_estimated_elapsed_ms=100;return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("cost-ceiling",()=>(()=>{const x=sample();x.objective="speed";x.limits.max_estimated_cost_microusd=50;return selectDeliveryObjective(x).selected.id==="cheap"})());
+ check("infeasible",()=>(()=>{const x=sample();x.limits.max_estimated_cost_microusd=0;return selectDeliveryObjective(x).status==="objective-blocked"})());
+ check("screening",()=>(()=>{const x=sample();x.alternatives[0].qualification="screened";return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("mismatched-acceptance",()=>(()=>{const x=sample();x.alternatives[0].acceptance_sha256=hex(999);return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("missing-estimate",()=>(()=>{const x=sample();x.alternatives[0].estimated_elapsed_ms=null;return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("partial-plan",()=>(()=>{const x=sample();x.alternatives[0].complete_plan_estimate=false;return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("unknown-billing",()=>(()=>{const x=sample();x.alternatives[0].billing="unknown";return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("paid",()=>(()=>{const x=sample();x.alternatives[0].billing="paid";return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("price-basis",()=>(()=>{const x=sample();x.alternatives[0].price_basis="actual-charge-estimate";return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("duplicate-plan",()=>(()=>{const x=sample();x.alternatives[1].plan_sha256=x.alternatives[0].plan_sha256;return selectDeliveryObjective(x).status==="objective-invalid"})());
+ check("invalid-number",()=>(()=>{const x=sample();x.alternatives[0].estimated_cost_microusd=0.5;return selectDeliveryObjective(x).status==="objective-invalid"})());
+ check("zero-charge",()=>(()=>{const x=sample();x.price_basis="actual-charge-estimate";x.alternatives.forEach(a=>{a.price_basis=x.price_basis;a.estimated_cost_microusd=0});return selectDeliveryObjective(x).selected.id==="fast"})());
+ check("no-authority",()=>["dispatch_authorized","qualification_verified","authority_verified","estimate_verified","financial_cap_enforced","deadline_guaranteed","savings_verified"].every(k=>selectDeliveryObjective(sample())[k]===false));
+ check("order-invariant",()=>(()=>{const x=sample(),a=selectDeliveryObjective(x);x.alternatives.reverse();return JSON.stringify(a)===JSON.stringify(selectDeliveryObjective(x))})());
+ assert.equal(controls.length,18);
+ const cli=spawnSync(process.execPath,[fileURLToPath(new URL('./delivery-preflight.mjs',import.meta.url)),'--select-objective'],{input:JSON.stringify({...sample(),objective:'speed'}),encoding:'utf8',timeout:5000});
+ assert.equal(cli.status,0);assert.equal(JSON.parse(cli.stdout).selected.id,'fast');
 });
