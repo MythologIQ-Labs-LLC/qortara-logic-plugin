@@ -16,7 +16,7 @@ Native Google Antigravity plugin distribution for **Qortara Logic** by MythologI
 - **Native Custom Agents (`agents/`)**: `qortara-architect`, `qortara-governor`, `qortara-implementer`, `qortara-reviewer`, `qortara-verifier`, `qortara-reconciler`.
 - **Rules (`rules/AGENTS.md`)**: Always-on plugin governance, orchestration, and resource-pool guardrails.
 - **Advisory Lifecycle Hook (`hooks.json`)**: Ships with `"enabled": false` (opt-in) pending owner reconciliation of root `SECURITY.md`.
-- **Orchestration & Resource Libraries (`lib/`)**: Capability classification, bounded DAG/disjoint-writer validation, and resource-pool policies (`speed-first`, `cost-first`, `balanced`).
+- **Advisory Orchestration & Resource Utilities (`lib/`, `scripts/qortara-orchestrate.mjs`)**: Explicit CLI/module utilities for capability classification, DAG/writable-scope validation, handoff validation, and resource-pool evaluation (`speed-first`, `cost-first`, `balanced`). Antigravity does not auto-enforce these utilities on agent turns.
 
 ## Installation (Local / GitHub Checkout)
 Marketplace publication is a separate delivery milestone. To load from a local clone of this repository:
@@ -34,6 +34,13 @@ Marketplace publication is a separate delivery milestone. To load from a local c
    ```
    *(Verified with Antigravity Language Server `GetAllPlugins` RPC: loads `qortara-logic` with 5 skills, 6 agents, `rules/AGENTS.md`, `hooks.json`, and `antigravity_qortara-logic` MCP server.)*
 2. Open Antigravity's **Customizations** view to confirm `Qortara Logic` is listed and enabled.
+
+## Advisory CLI Usage
+Invoke the advisory orchestration/resource utilities explicitly via stdin JSON:
+```sh
+echo '{"baseRevision":"abc1234","tasks":[{"id":"t1","role":"implementer","mode":"write","writablePaths":["antigravity/a.mjs"],"dependsOn":[]}]}' | node antigravity/scripts/qortara-orchestrate.mjs plan
+```
+Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
 
 ## Authentication (OAuth + Hosted MCP)
 - Endpoint: `https://api.qortara.com/mcp` (Streamable HTTP).
@@ -53,9 +60,10 @@ Marketplace publication is a separate delivery milestone. To load from a local c
 
 ## Known Limitations
 - Qortara Logic's hosted MCP is **read-only**; your Antigravity host tools perform all file edits, git operations, and test runs under your permissions.
-- Antigravity does not expose programmatic 5-hour or weekly quota percentages to plugins; unreported quota telemetry is treated as `unknown`.
+- `antigravity/lib/*.mjs` and `antigravity/scripts/qortara-orchestrate.mjs` are **advisory utilities**, not host-enforced orchestration controls.
+- Caller-supplied `actorId` strings check logical role separation only (`AGENT_PRINCIPAL_NOT_ESTABLISHED`); native subagent review within the same session is not an externally authenticated GitHub/Qortara owner approval.
+- Antigravity does not expose programmatic 5-hour or weekly quota percentages to plugins; unreported or stale quota telemetry is treated as `unknown`.
 - `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary until owner reconciliation.
-- Native subagent review within the same session is not an externally authenticated GitHub owner approval.
 - `agy` CLI (`agy plugin validate --strict`) and interactive UI toggle/OAuth sign-in were not available in this headless qualification environment; plugin loading was verified via the Language Server `GetAllPlugins` RPC.
 
 ## Troubleshooting

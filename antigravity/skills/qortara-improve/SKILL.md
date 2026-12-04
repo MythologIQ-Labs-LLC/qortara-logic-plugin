@@ -23,4 +23,4 @@ Use backend CI Guard or Repository Delivery Assessor assessments only when those
 
 - **Source provenance**: Adapted from canonical skills/qortara-improve/SKILL.md at baseline 65b213dbaf688a907f1acc1b9b26cc57d8f7a092.
 - **Orchestration mapping**: Follow [antigravity-orchestration.md](../../references/antigravity-orchestration.md) for bounded Antigravity subagent delegation, disjoint write ownership, and independent review.
-- **Resource policy**: Follow [antigravity-resource-policy.md](../../references/antigravity-resource-policy.md) for speed-first, cost-first, and alanced strategies across separate Gemini, Claude, and Qortara MCP pools.
+- **Resource policy**: Follow [antigravity-resource-policy.md](../../references/antigravity-resource-policy.md) for speed-first, cost-first, and balanced strategies across separate Gemini, Claude, and Qortara MCP pools.

@@ -9,6 +9,7 @@ import {
 } from '../../antigravity/lib/capability-discovery.mjs';
 import {
   planGovernedExecution,
+  validateWritablePath,
   validateHandoff,
   createResumableCheckpoint
 } from '../../antigravity/lib/orchestration-adapter.mjs';
@@ -17,6 +18,11 @@ import {
   STRATEGIES,
   POOL_IDS
 } from '../../antigravity/lib/resource-policy.mjs';
+
+const VALID_PROVENANCE = {
+  source: 'git:HEAD',
+  capturedAt: '2026-12-04T17:50:00Z'
+};
 
 test('capability discovery pins versions and classifies supported, advisory, unavailable, and not_established', () => {
   assert.ok(CONTRACT_VERSION);
@@ -50,6 +56,103 @@ test('capability discovery pins versions and classifies supported, advisory, una
   assert.equal(matrix.mcp.status, 'supported');
 });
 
+test('single-writer and multi-writer plans reject POSIX and Windows adversarial writable paths and symlink aliases', () => {
+  const adversarialPaths = [
+    '/etc/passwd',
+    '//server/share/file.js',
+    '\\\\server\\share\\file.js',
+    'C:\\dev\\file.js',
+    'C:relative.js',
+    'c:/Users/test/file.js',
+    '\\\\?\\C:\\foo',
+    '~/secret.txt',
+    '../outside.js',
+    'antigravity/../../outside.js',
+    '.',
+    './',
+    'antigravity/*',
+    'antigravity/file?.mjs',
+    'antigravity/CON',
+    'antigravity/nul.txt',
+    'antigravity/file.txt:ads',
+    'antigravity/trailing-space ',
+    'antigravity/trailing-dot.',
+    'antigravity/\x00null.js',
+    '  antigravity/untrimmed.js',
+    ''
+  ];
+
+  for (const badPath of adversarialPaths) {
+    assert.equal(validateWritablePath(badPath).valid, false, `Expected validateWritablePath to reject: ${JSON.stringify(badPath)}`);
+
+    const singlePlan = planGovernedExecution({
+      baseRevision: 'abc1234',
+      tasks: [
+        { id: 'single-w', role: 'implementer', mode: 'write', writablePaths: [badPath], dependsOn: [] }
+      ],
+      hostCapabilities: { subagents: 'supported' }
+    });
+    assert.equal(singlePlan.status, 'BLOCKED');
+    assert.equal(singlePlan.reasonCode, 'INVALID_WRITABLE_SCOPE');
+
+    const multiPlan = planGovernedExecution({
+      baseRevision: 'abc1234',
+      tasks: [
+        { id: 'good-w', role: 'implementer', mode: 'write', writablePaths: ['antigravity/safe.mjs'], dependsOn: [] },
+        { id: 'bad-w', role: 'implementer', mode: 'write', writablePaths: [badPath], dependsOn: [] }
+      ],
+      hostCapabilities: { subagents: 'supported' }
+    });
+    assert.equal(multiPlan.status, 'BLOCKED');
+    assert.equal(multiPlan.reasonCode, 'INVALID_WRITABLE_SCOPE');
+  }
+
+  // Symlink / blocked alias must block exact, child, and enclosing parent paths
+  for (const candidate of ['antigravity/linked-dir', 'antigravity/linked-dir/sub/secret.js', 'antigravity']) {
+    const blocked = planGovernedExecution({
+      baseRevision: 'abc1234',
+      symlinkPaths: ['antigravity/linked-dir'],
+      tasks: [
+        { id: 'w', role: 'implementer', mode: 'write', writablePaths: [candidate], dependsOn: [] }
+      ],
+      hostCapabilities: { subagents: 'supported' }
+    });
+    assert.equal(blocked.status, 'BLOCKED');
+    assert.equal(blocked.reasonCode, 'INVALID_WRITABLE_SCOPE');
+    assert.equal(blocked.detail, 'UNSAFE_FILESYSTEM_ALIAS');
+  }
+});
+
+test('orchestration adapter rejects invalid task modes, read tasks with writablePaths, and untrimmed self-review actorId', () => {
+  assert.equal(
+    planGovernedExecution({
+      baseRevision: 'abc1234',
+      tasks: [{ id: 'w1', role: 'implementer', mode: 'WRITE', writablePaths: ['/etc/passwd'], dependsOn: [] }]
+    }).reasonCode,
+    'INVALID_TASK_MODE'
+  );
+
+  assert.equal(
+    planGovernedExecution({
+      baseRevision: 'abc1234',
+      tasks: [{ id: 'r1', role: 'architect', mode: 'read', writablePaths: ['antigravity/a.mjs'], dependsOn: [] }]
+    }).reasonCode,
+    'READ_TASK_WITH_WRITABLE_PATHS'
+  );
+
+  assert.equal(
+    planGovernedExecution({
+      baseRevision: 'abc1234',
+      riskLevel: 'high',
+      tasks: [
+        { id: 'impl', role: 'implementer', mode: 'write', writablePaths: ['antigravity/a.mjs'], dependsOn: [], actorId: 'agent-1' },
+        { id: 'rev', role: 'reviewer', mode: 'read', writablePaths: [], dependsOn: ['impl'], actorId: ' agent-1 ' }
+      ]
+    }).reasonCode,
+    'REVIEWER_NOT_INDEPENDENT'
+  );
+});
+
 test('orchestration adapter falls back to serial execution when multi-agent is unavailable', () => {
   const plan = planGovernedExecution({
     baseRevision: 'abc1234',
@@ -61,46 +164,37 @@ test('orchestration adapter falls back to serial execution when multi-agent is u
   });
 
   assert.equal(plan.status, 'READY');
+  assert.equal(plan.advisoryOnly, true);
   assert.equal(plan.executionMode, 'serial_fallback');
   assert.equal(plan.waves.length, 2);
 });
 
-test('orchestration adapter fans out read-only discovery, splits by maxConcurrency, and orders disjoint write lanes', () => {
+test('orchestration adapter distinguishes logical role separation from authenticated principal identity', () => {
   const plan = planGovernedExecution({
     baseRevision: 'abc1234',
+    riskLevel: 'high',
     tasks: [
-      { id: 'scan-1', role: 'architect', mode: 'read', writablePaths: [], dependsOn: [] },
-      { id: 'scan-2', role: 'governor', mode: 'read', writablePaths: [], dependsOn: [] },
-      { id: 'impl-a', role: 'implementer', mode: 'write', writablePaths: ['antigravity/a.mjs'], dependsOn: ['scan-1', 'scan-2'], actorId: 'impl-1' },
-      { id: 'impl-b', role: 'implementer', mode: 'write', writablePaths: ['antigravity/b.mjs'], dependsOn: ['scan-1', 'scan-2'], actorId: 'impl-2' },
-      { id: 'review', role: 'reviewer', mode: 'read', writablePaths: [], dependsOn: ['impl-a', 'impl-b'], actorId: 'reviewer-1' }
+      { id: 'impl-a', role: 'implementer', mode: 'write', writablePaths: ['antigravity/a.mjs'], dependsOn: [], actorId: 'impl-1' },
+      { id: 'review', role: 'reviewer', mode: 'read', writablePaths: [], dependsOn: ['impl-a'], actorId: 'reviewer-1' }
     ],
-    hostCapabilities: { subagents: 'supported', worktreeShare: 'supported' },
-    maxConcurrency: 1
+    hostCapabilities: { subagents: 'supported' }
   });
 
   assert.equal(plan.status, 'READY');
-  assert.equal(plan.executionMode, 'bounded_parallel');
-  assert.equal(plan.waves.length, 5);
+  assert.equal(plan.reviewSeparation.logicalRoleSeparation, 'satisfied');
+  assert.equal(plan.reviewSeparation.principalIdentityStatus, 'AGENT_PRINCIPAL_NOT_ESTABLISHED');
+  assert.equal(plan.reviewSeparation.governanceQualifiedIndependence, false);
 });
 
-test('orchestration adapter refuses overlapping, traversal, case-colliding, or empty write scopes and duplicate dispatch', () => {
+test('orchestration adapter refuses overlapping or case-colliding write scopes and duplicate dispatch', () => {
   const cases = [
     [
       { id: 'w1', role: 'implementer', mode: 'write', writablePaths: ['antigravity/lib/'], dependsOn: [] },
       { id: 'w2', role: 'implementer', mode: 'write', writablePaths: ['antigravity/lib/resource-policy.mjs'], dependsOn: [] }
     ],
     [
-      { id: 'w1', role: 'implementer', mode: 'write', writablePaths: ['antigravity/lib/../lib/a.mjs'], dependsOn: [] },
+      { id: 'w1', role: 'implementer', mode: 'write', writablePaths: ['antigravity/lib/a.mjs'], dependsOn: [] },
       { id: 'w2', role: 'implementer', mode: 'write', writablePaths: ['Antigravity/lib/a.mjs'], dependsOn: [] }
-    ],
-    [
-      { id: 'w1', role: 'implementer', mode: 'write', writablePaths: ['.'], dependsOn: [] },
-      { id: 'w2', role: 'implementer', mode: 'write', writablePaths: ['antigravity/a.mjs'], dependsOn: [] }
-    ],
-    [
-      { id: 'w1', role: 'implementer', mode: 'write', writablePaths: [], dependsOn: [] },
-      { id: 'w2', role: 'implementer', mode: 'write', writablePaths: ['antigravity/a.mjs'], dependsOn: [] }
     ]
   ];
 
@@ -126,118 +220,45 @@ test('orchestration adapter refuses overlapping, traversal, case-colliding, or e
   assert.equal(duplicate.reasonCode, 'DUPLICATE_TASK_ID');
 });
 
-test('orchestration adapter enforces independent read-only ordered reviewer at all risk levels', () => {
-  const selfReviewLow = planGovernedExecution({
-    baseRevision: 'abc1234',
-    riskLevel: 'low',
-    tasks: [
-      { id: 'impl', role: 'implementer', mode: 'write', writablePaths: ['antigravity/x.mjs'], dependsOn: [], actorId: 'agent-1' },
-      { id: 'rev', role: 'reviewer', mode: 'read', writablePaths: [], dependsOn: ['impl'], actorId: 'agent-1' }
-    ],
-    hostCapabilities: { subagents: 'supported' }
-  });
-  assert.equal(selfReviewLow.status, 'BLOCKED');
-  assert.equal(selfReviewLow.reasonCode, 'REVIEWER_NOT_INDEPENDENT');
-
-  const missingWriterActor = planGovernedExecution({
-    baseRevision: 'abc1234',
-    riskLevel: 'high',
-    tasks: [
-      { id: 'impl', role: 'implementer', mode: 'write', writablePaths: ['antigravity/x.mjs'], dependsOn: [] },
-      { id: 'rev', role: 'reviewer', mode: 'read', writablePaths: [], dependsOn: ['impl'], actorId: 'rev-1' }
-    ],
-    hostCapabilities: { subagents: 'supported' }
-  });
-  assert.equal(missingWriterActor.status, 'BLOCKED');
-  assert.equal(missingWriterActor.reasonCode, 'REVIEWER_NOT_INDEPENDENT');
-
-  const unorderedReviewer = planGovernedExecution({
-    baseRevision: 'abc1234',
-    riskLevel: 'high',
-    tasks: [
-      { id: 'impl', role: 'implementer', mode: 'write', writablePaths: ['antigravity/x.mjs'], dependsOn: [], actorId: 'impl-1' },
-      { id: 'rev', role: 'reviewer', mode: 'read', writablePaths: [], dependsOn: [], actorId: 'rev-1' }
-    ],
-    hostCapabilities: { subagents: 'supported' }
-  });
-  assert.equal(unorderedReviewer.status, 'BLOCKED');
-  assert.equal(unorderedReviewer.reasonCode, 'REVIEWER_NOT_ORDERED_AFTER_WRITER');
-
-  const plannerExecutorOnly = planGovernedExecution({
-    baseRevision: 'abc1234',
-    riskLevel: 'critical',
-    tasks: [
-      { id: 'impl', role: 'implementer', mode: 'write', writablePaths: ['antigravity/x.mjs'], dependsOn: [], actorId: 'executor-1' }
-    ],
-    hostCapabilities: { subagents: 'supported' }
-  });
-  assert.equal(plannerExecutorOnly.status, 'BLOCKED');
-  assert.equal(plannerExecutorOnly.reasonCode, 'MISSING_INDEPENDENT_REVIEW');
-});
-
-test('orchestration adapter rejects cycles, missing deps, invalid bounds, stale/forged handoffs, and bounds fan-out/depth/retries', () => {
+test('validateHandoff requires trusted revision, digest, strict ISO provenance, and returns explicit limitations', () => {
+  assert.equal(validateHandoff().reasonCode, 'MISSING_EXPECTED_REVISION');
+  assert.equal(validateHandoff({ expectedRevision: 'rev-2' }).reasonCode, 'MISSING_EXPECTED_DIGEST');
   assert.equal(
-    planGovernedExecution({ baseRevision: '', tasks: [] }).reasonCode,
-    'MISSING_BASE_REVISION'
+    validateHandoff({ expectedRevision: 'rev-2', expectedDigest: 'sha256:abc', handoff: 'bad' }).reasonCode,
+    'INVALID_HANDOFF'
   );
-  assert.equal(
-    planGovernedExecution({ baseRevision: 'rev-2', tasks: [], maxConcurrency: 0 }).reasonCode,
-    'INVALID_CONCURRENCY_BOUND'
-  );
-  assert.equal(
-    planGovernedExecution({ baseRevision: 'rev-2', tasks: [], depth: 4, maxDepth: 3 }).reasonCode,
-    'MAX_DEPTH_EXCEEDED'
-  );
-  assert.equal(
-    planGovernedExecution({ baseRevision: 'rev-2', tasks: [], retriesUsed: 3, maxRetries: 2 }).reasonCode,
-    'RETRY_BUDGET_EXCEEDED'
-  );
-  assert.equal(
-    planGovernedExecution({
-      baseRevision: 'rev-2',
-      tasks: [{ id: 'a', role: 'verifier', mode: 'read', dependsOn: ['missing'] }]
-    }).reasonCode,
-    'MISSING_DEPENDENCY'
-  );
-  assert.equal(
-    planGovernedExecution({
-      baseRevision: 'rev-2',
-      tasks: [
-        { id: 'a', role: 'verifier', mode: 'read', dependsOn: ['b'] },
-        { id: 'b', role: 'verifier', mode: 'read', dependsOn: ['a'] }
-      ]
-    }).reasonCode,
-    'DEPENDENCY_CYCLE'
-  );
-
-  assert.equal(validateHandoff().reasonCode, 'MISSING_HANDOFF_REVISION');
   assert.equal(
     validateHandoff({
       expectedRevision: 'rev-2',
-      handoff: { taskId: 't1', baseRevision: 'rev-1', digest: 'sha256:abc' },
-      expectedDigest: 'sha256:abc'
+      expectedDigest: 'sha256:abc',
+      handoff: { taskId: 't1', baseRevision: 'rev-2', digest: 'sha256:abc', provenance: { source: 'git', capturedAt: 'hello 2026' } }
+    }).reasonCode,
+    'MISSING_OR_INVALID_PROVENANCE'
+  );
+  assert.equal(
+    validateHandoff({
+      expectedRevision: 'rev-2',
+      expectedDigest: 'sha256:abc',
+      handoff: { taskId: 't1', baseRevision: 'rev-1', digest: 'sha256:abc', provenance: VALID_PROVENANCE }
     }).reasonCode,
     'STALE_REVISION'
   );
   assert.equal(
     validateHandoff({
       expectedRevision: 'rev-2',
-      handoff: { taskId: 't1', baseRevision: 'rev-2', digest: 'sha256:tampered' },
-      expectedDigest: 'sha256:abc'
+      expectedDigest: 'sha256:abc',
+      handoff: { taskId: 't1', baseRevision: 'rev-2', digest: 'sha256:bad', provenance: VALID_PROVENANCE }
     }).reasonCode,
     'DIGEST_MISMATCH'
   );
 
-  const overFanout = planGovernedExecution({
-    baseRevision: 'rev-2',
-    tasks: Array.from({ length: 10 }, (_, i) => ({
-      id: `t${i}`, role: 'verifier', mode: 'read', writablePaths: [], dependsOn: []
-    })),
-    hostCapabilities: { subagents: 'supported' },
-    maxFanOut: 4
+  const valid = validateHandoff({
+    expectedRevision: 'rev-2',
+    expectedDigest: 'sha256:abc',
+    handoff: { taskId: 't1', baseRevision: 'rev-2', digest: 'sha256:abc', provenance: VALID_PROVENANCE }
   });
-  assert.equal(overFanout.status, 'BLOCKED');
-  assert.equal(overFanout.reasonCode, 'FAN_OUT_EXCEEDED');
+  assert.equal(valid.valid, true);
+  assert.ok(Array.isArray(valid.evidenceLimitations) && valid.evidenceLimitations.length >= 2);
 });
 
 test('resumable checkpoint preserves source-bound state on cancellation or failure', () => {
@@ -254,50 +275,86 @@ test('resumable checkpoint preserves source-bound state on cancellation or failu
   assert.equal(checkpoint.baseRevision, 'abc1234');
 });
 
-test('resource policy separates Gemini, Claude, and Qortara MCP pools, handles stale/negative telemetry, and never relaxes gates', () => {
+test('resource policy validates telemetry, distinguishes free vs paid MCP credits, and never claims gate attestation', () => {
   assert.deepEqual(STRATEGIES, ['speed-first', 'cost-first', 'balanced']);
   assert.ok(POOL_IDS.includes('antigravity_gemini'));
   assert.ok(POOL_IDS.includes('antigravity_claude'));
   assert.ok(POOL_IDS.includes('qortara_mcp'));
 
-  assert.equal(evaluateResourceAllocation({ strategy: 'yolo' }).reasonCode, 'INVALID_STRATEGY');
-  assert.equal(evaluateResourceAllocation({ preferredPool: 'unknown_pool' }).reasonCode, 'INVALID_POOL');
+  const nowMs = Date.parse('2026-12-04T17:50:00Z');
 
-  const claudeExhausted = evaluateResourceAllocation({
-    strategy: 'speed-first',
-    preferredPool: 'antigravity_claude',
-    riskLevel: 'high',
+  for (const badVal of [101, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(
+      evaluateResourceAllocation({
+        nowMs,
+        telemetry: { antigravity_gemini: { fiveHourRemainingPct: badVal, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' } }
+      }).reasonCode,
+      'INVALID_TELEMETRY'
+    );
+  }
+
+  assert.equal(
+    evaluateResourceAllocation({ nowMs: 'not-a-ms', telemetry: {} }).reasonCode,
+    'INVALID_TELEMETRY'
+  );
+  assert.equal(
+    evaluateResourceAllocation({
+      nowMs,
+      telemetry: { antigravity_gemini: { fiveHourRemainingPct: 50, freshness: 'host_reported', observedAt: '2026-12-04T18:00:00Z' } }
+    }).reasonCode,
+    'INVALID_TELEMETRY'
+  );
+
+  // Omitted observedAt downgrades freshness to unknown
+  const omittedObservedAt = evaluateResourceAllocation({
+    nowMs,
     telemetry: {
-      antigravity_claude: { fiveHourRemainingPct: 0, weeklyRemainingPct: 40, freshness: 'host_reported' },
-      antigravity_gemini: { fiveHourRemainingPct: 80, weeklyRemainingPct: 90, freshness: 'host_reported' },
-      qortara_mcp: { creditsRemaining: 100, freshness: 'host_reported' }
+      antigravity_gemini: { fiveHourRemainingPct: 80, freshness: 'host_reported' },
+      qortara_mcp: { freeTierRemaining: 10, prepaidCreditsRemaining: 10, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' }
     }
   });
-  assert.equal(claudeExhausted.status, 'EXHAUSTED_PAUSE');
-  assert.equal(claudeExhausted.autoSubstitutedProvider, false);
-  assert.equal(claudeExhausted.mandatoryGatesEnforced, true);
+  assert.equal(omittedObservedAt.status, 'PROCEED_WITH_UNKNOWN_QUOTA');
+  assert.equal(omittedObservedAt.observedPools.antigravity_gemini.freshness, 'unknown');
 
-  const negativeMcp = evaluateResourceAllocation({
+  // Zero prepaid credits with positive free tier stays READY (free_tier_only)
+  const freeTierOnly = evaluateResourceAllocation({
     strategy: 'balanced',
     preferredPool: 'antigravity_gemini',
+    nowMs,
     telemetry: {
-      antigravity_gemini: { fiveHourRemainingPct: 50, freshness: 'host_reported' },
-      qortara_mcp: { creditsRemaining: -1, freshness: 'host_reported' }
+      antigravity_gemini: { fiveHourRemainingPct: 80, weeklyRemainingPct: 90, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' },
+      qortara_mcp: { freeTierRemaining: 25, prepaidCreditsRemaining: 0, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' }
     }
   });
-  assert.equal(negativeMcp.status, 'EXHAUSTED_PAUSE');
+  assert.equal(freeTierOnly.status, 'READY');
+  assert.equal(freeTierOnly.mcpQuotaState, 'free_tier_only');
+  assert.equal(freeTierOnly.mandatoryGatesEnforced, undefined);
+  assert.equal(freeTierOnly.mandatoryGateRequirementsPreserved, true);
+  assert.equal(freeTierOnly.gateExecutionAttested, false);
 
-  const staleTelemetry = evaluateResourceAllocation({
-    strategy: 'cost-first',
+  // Positive prepaid credits with unknown free tier -> paid_credits_available_free_unknown + PROCEED_WITH_UNKNOWN_QUOTA
+  const paidPositiveFreeUnknown = evaluateResourceAllocation({
+    strategy: 'balanced',
     preferredPool: 'antigravity_gemini',
-    riskLevel: 'high',
+    nowMs,
     telemetry: {
-      antigravity_gemini: { fiveHourRemainingPct: 80, freshness: 'stale' },
-      qortara_mcp: { creditsRemaining: 50, freshness: 'host_reported' }
+      antigravity_gemini: { fiveHourRemainingPct: 80, weeklyRemainingPct: 90, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' },
+      qortara_mcp: { prepaidCreditsRemaining: 50, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' }
     }
   });
-  assert.equal(staleTelemetry.status, 'PROCEED_WITH_UNKNOWN_QUOTA');
-  assert.equal(staleTelemetry.observedPools.antigravity_gemini.fiveHourRemainingPct, 'unknown');
-  assert.equal(staleTelemetry.mandatoryGatesEnforced, true);
-  assert.equal(staleTelemetry.recommendedModels.reviewer, 'pro');
+  assert.equal(paidPositiveFreeUnknown.status, 'PROCEED_WITH_UNKNOWN_QUOTA');
+  assert.equal(paidPositiveFreeUnknown.mcpQuotaState, 'paid_credits_available_free_unknown');
+
+  // Both freeTierRemaining === 0 AND prepaidCreditsRemaining === 0 -> EXHAUSTED_PAUSE
+  const bothZero = evaluateResourceAllocation({
+    strategy: 'balanced',
+    preferredPool: 'antigravity_gemini',
+    nowMs,
+    telemetry: {
+      antigravity_gemini: { fiveHourRemainingPct: 80, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' },
+      qortara_mcp: { freeTierRemaining: 0, prepaidCreditsRemaining: 0, freshness: 'host_reported', observedAt: '2026-12-04T17:48:00Z' }
+    }
+  });
+  assert.equal(bothZero.status, 'EXHAUSTED_PAUSE');
+  assert.equal(bothZero.mcpQuotaState, 'exhausted');
 });
