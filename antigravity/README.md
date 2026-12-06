@@ -15,7 +15,7 @@ Native Google Antigravity plugin distribution for **Qortara Logic** by MythologI
   - `qortara-improve` — Analyze supplied failure records into remediation proposals.
 - **Native Custom Agents (`agents/`)**: `qortara-architect`, `qortara-governor`, `qortara-implementer`, `qortara-reviewer`, `qortara-verifier`, `qortara-reconciler`.
 - **Rules (`rules/AGENTS.md`)**: Always-on plugin governance, orchestration, and resource-pool guardrails.
-- **Advisory Lifecycle Hook (`hooks.json`)**: Ships with `"enabled": false` (opt-in) pending owner reconciliation of root `SECURITY.md`.
+- **Advisory Lifecycle Hook (`hooks.json`)**: Ships with `"enabled": false` (opt-in) under the accepted root `SECURITY.md` policy.
 - **Advisory Orchestration & Resource Utilities (`lib/`, `scripts/qortara-orchestrate.mjs`)**: Explicit CLI/module utilities for capability classification, DAG/writable-scope validation, handoff validation, and resource-pool evaluation (`speed-first`, `cost-first`, `balanced`). Antigravity does not auto-enforce these utilities on agent turns.
 
 ## Installation (Local / GitHub Checkout)
@@ -63,11 +63,11 @@ Supported subcommands: `capabilities`, `plan`, `handoff`, `resource`.
 - `antigravity/lib/*.mjs` and `antigravity/scripts/qortara-orchestrate.mjs` are **advisory utilities**, not host-enforced orchestration controls.
 - Caller-supplied `actorId` strings check logical role separation only (`AGENT_PRINCIPAL_NOT_ESTABLISHED`); native subagent review within the same session is not an externally authenticated GitHub/Qortara owner approval.
 - Antigravity does not expose programmatic 5-hour or weekly quota percentages to plugins; unreported or stale quota telemetry is treated as `unknown`.
-- `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary; separate `SECURITY.md` amendment PR #17 reconciles shipping disabled-by-default hooks, and enabling hooks by default requires separate owner authorization.
+- `hooks.json` ships disabled (`"enabled": false`) by default to honor the repository's root `SECURITY.md` boundary; merged `SECURITY.md` amendment PR #17 permits shipping disabled-by-default hooks, and enabling hooks by default requires separate owner authorization.
 - Installed plugin custom agents (`agents/*.md`) run in Antigravity's read-only toolset without `run_command`; `qortara-governor` can inspect files and invoke live Qortara MCP tools directly, while shell verification commands (`node --test`) must run in a shell-enabled parent session.
 - `agy` CLI (`agy plugin validate --strict`) and interactive UI toggle were not available in this headless qualification environment; plugin loading, multi-file upgrade, uninstall, and clean reinstall were verified via the Language Server `GetAllPlugins` RPC, and live OAuth + authenticated `qortara_capabilities` were verified in an interactive session.
 
 ## Troubleshooting
 - **Tools not appearing**: Confirm the plugin is enabled in Customizations, check **Additional Options (...) > MCP Servers** for `qortara-logic`, and complete OAuth sign-in if prompted.
 - **OAuth redirect error**: Verify whether `https://antigravity.google/oauth-callback` is permitted by `https://auth.qortara.com`; do not attempt to bypass OAuth or hardcode tokens in `mcp_config.json`.
-- **Tests**: Run `node --test tests/antigravity/*.test.mjs` from the repository root.
+- **Tests**: On an up-to-date feature checkout, run `node --test tests/antigravity/*.test.mjs` from the repository root. The non-interference test compares against `origin/main`; for a post-merge checkout or an explicitly selected integration base, set `ANTIGRAVITY_BASE_SHA` to the reviewed pre-integration commit SHA (40 lowercase hexadecimal characters). Missing, divergent or identical baseline revisions fail closed. CI supplies the exact pull-request base or push-before SHA. This is a lane-scoped check, not a whole-repository history audit.

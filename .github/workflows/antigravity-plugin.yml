@@ -26,10 +26,14 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - name: Run Antigravity plugin manifest, hook, orchestration, and non-interference tests
+        env:
+          ANTIGRAVITY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node --test tests/antigravity/*.test.mjs
       - name: Verify existing Claude/root plugin contract remains intact
         run: node --test tools/plugin-contract.test.mjs
