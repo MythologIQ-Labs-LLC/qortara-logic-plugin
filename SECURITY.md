@@ -1,18 +1,24 @@
 # Security policy
 
-The public Qortara Logic plugin is a distribution of Claude Code workflow instructions, native subagents, an advisory session hook and an authenticated, read-only remote MCP configuration. The Qortara Logic engine runs in a separately governed private service; this repository does not include that engine.
+The public Qortara Logic plugin repository distributes host-specific plugin packages. The Claude Code root package includes workflow instructions, native subagents, an advisory session hook and an authenticated, read-only remote MCP configuration. The Qortara Logic engine runs in a separately governed private service; this repository does not include that engine.
 
 ## Report a vulnerability
 
 Please send security reports privately to **security@qortara.com**. Include the affected version, reproducible steps, expected versus observed behavior, and the potential impact. Do not include real customer data, passwords, API keys, tokens or private repository contents in reports.
 
-**Do not disclose a vulnerability in a public GitHub issue before coordinated review.** We will evaluate reports and coordinate fixes based on severity. No guaranteed response or remediation SLA is offered during the public alpha.
+**Do not disclose a vulnerability in a public GitHub issue before coordinated review.**
+
+## Response
+
+MythologIQ Labs, LLC will evaluate reported vulnerabilities and coordinate fixes based on severity. No guaranteed response or remediation SLA is offered during the public alpha.
 
 ## Supported versions
 
 The distribution is currently in pre-release qualification. Version support information will be published with the first approved plugin release.
 
 ## Security boundaries
+
+### Claude Code root distribution
 
 The SessionStart and optional PreToolUse hooks execute only their bundled Node scripts, print fixed advisory context or request confirmation for native file-write tools, and do not read input or project data, write files or make network calls. File-change review is off by default and cannot grant permissions. The bundled agents use normal Claude Code permissions; they do not grant themselves authority. See [native integration](references/claude-native.md). Its remote MCP configuration points to `https://api.qortara.com/mcp` and uses normal OAuth authentication. The hosted evaluator reads only the arguments supplied by the AI host; it does not grant permission to edit repositories, access local files, deploy or release software.
 
@@ -39,3 +45,6 @@ The direct worktree argument mode passes exactly three literal arguments to the 
 Chronological custody adjudication remains advisory and evidence-dependent: complete a standalone check before issuing a separate mutation, freeze affected work on a suspected deviation, and resolve using actual authorized receipts. Neither an agent's self-assessment nor a later observation establishes historical custody. Missing evidence or permission denial remains fail-closed. No transcript access or edit interception is added. Raw-token differences are not financial or subscription metrics.
 
 User-directed objective selection only compares caller-supplied admitted whole-plan estimates. It does not verify admission, authorize dispatch, enforce spending, guarantee deadlines or change required review. Paid or unknown billing is excluded; hard limits need external enforcement. Never treat a price estimate or a cheaper model as permission to bypass custody or acceptance.
+
+### Antigravity distribution (`antigravity/`)
+The Antigravity distribution under `antigravity/` points to `https://api.qortara.com/mcp` using host-managed OAuth authentication and read-only hosted evaluation. It may include bounded, zero-network local advisory utilities (`antigravity/lib/*.mjs`, `antigravity/scripts/qortara-orchestrate.mjs`) and disabled-by-default (`"enabled": false`) advisory lifecycle hooks (`antigravity/hooks.json`, `antigravity/scripts/qortara-advisory-hook.mjs`) that do not forward raw tool inputs, commands, transcripts, credentials, or sensitive paths. Enabling lifecycle hooks by default, adding network egress to local scripts, or introducing active host enforcement requires separate owner authorization.

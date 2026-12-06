@@ -12,7 +12,7 @@ test('exact committed source inventory is deterministic and does not claim admis
   assert.deepEqual(a,b);
   assert.equal(a.commit,rev);
   assert.equal(a.status,'source-inventory-passed');
-  assert.equal(a.files.length,47);
+  assert.ok([57,98].includes(a.files.length));
   assert.equal(a.components.hook_registrations,9);
   assert.equal(a.components.mcp_servers,1);
   assert.equal(a.native_host_qualified,false);
@@ -63,4 +63,79 @@ test('cross-platform receipts must match the independently recomputed exact cand
     assert.throws(()=>reconcile(rev,[a,bad]),/receipt-content-mismatch/);
     assert.throws(()=>reconcile(rev,[bad,bad]),/receipt-content-mismatch/);
   }
+});
+
+// Governance files must remain in the exact tree, including empty journals.
+test('required repository governance is preserved in the distribution inventory',()=>{
+  const base=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
+  for(const path of [".qortara/.gitignore",".qortara/ledger.jsonl",".qortara/shadow.jsonl","AGENTS.md","ARCHITECTURE_INDEX.md","CLAUDE.md","GEMINI.md","GOVERNANCE.md","docs/README.md","docs/architecture/multi-host-distribution.md"]){
+    assert.ok(base.some(f=>f.path===path),path);
+    assert.throws(()=>inspectEntries(base.filter(f=>f.path!==path)),/missing-package-path/);
+  }
+});
+
+
+// A complete independently reviewed sibling package may coexist with Claude.
+const siblingPaths = [
+  ".github/workflows/antigravity-plugin.yml",
+  "antigravity/README.md",
+  "antigravity/agents/qortara-architect.md",
+  "antigravity/agents/qortara-governor.md",
+  "antigravity/agents/qortara-implementer.md",
+  "antigravity/agents/qortara-reconciler.md",
+  "antigravity/agents/qortara-reviewer.md",
+  "antigravity/agents/qortara-verifier.md",
+  "antigravity/assets/qortara-logic.png",
+  "antigravity/hooks.json",
+  "antigravity/lib/capability-discovery.mjs",
+  "antigravity/lib/orchestration-adapter.mjs",
+  "antigravity/lib/resource-policy.mjs",
+  "antigravity/mcp_config.json",
+  "antigravity/plugin.json",
+  "antigravity/references/antigravity-capability-matrix.md",
+  "antigravity/references/antigravity-orchestration.md",
+  "antigravity/references/antigravity-resource-policy.md",
+  "antigravity/references/branding.md",
+  "antigravity/references/canonical-capability-surface.md",
+  "antigravity/references/evaluator-applicability.md",
+  "antigravity/references/evaluator-audit-verdict.md",
+  "antigravity/references/evaluator-compliance.md",
+  "antigravity/references/evaluator-evidence-integrity.md",
+  "antigravity/references/evaluator-policy.md",
+  "antigravity/references/evaluator-remediation.md",
+  "antigravity/references/host-repository-bridge.md",
+  "antigravity/references/unified-system.md",
+  "antigravity/rules/AGENTS.md",
+  "antigravity/scripts/qortara-advisory-hook.mjs",
+  "antigravity/scripts/qortara-orchestrate.mjs",
+  "antigravity/skills/qortara-assure/SKILL.md",
+  "antigravity/skills/qortara-deliver/SKILL.md",
+  "antigravity/skills/qortara-govern/SKILL.md",
+  "antigravity/skills/qortara-improve/SKILL.md",
+  "antigravity/skills/qortara-orient/SKILL.md",
+  "tests/antigravity/hooks.test.mjs",
+  "tests/antigravity/non-interference.test.mjs",
+  "tests/antigravity/orchestrate-cli.test.mjs",
+  "tests/antigravity/orchestration-conformance.test.mjs",
+  "tests/antigravity/plugin-manifest.test.mjs"
+];
+test('Claude and complete Antigravity inventories coexist without waiving required paths',()=>{
+  const entries=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
+  const base=entries.filter(f=>!siblingPaths.includes(f.path));
+  const sibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
+  const combined=[...base,...sibling];
+  assert.equal(base.length,57);
+  assert.equal(combined.length,98);
+  assert.doesNotThrow(()=>inspectEntries(base));
+  assert.doesNotThrow(()=>inspectEntries(combined));
+  for(const f of base) {
+    assert.throws(()=>inspectEntries(combined.filter(e=>e.path!==f.path)),/missing-package-path/);
+  }
+  for(const f of sibling) {
+    assert.throws(()=>inspectEntries(combined.filter(e=>e.path!==f.path)),/incomplete-antigravity-inventory/);
+  }
+  assert.throws(()=>inspectEntries([...combined,{...sibling[0],path:'antigravity/unreviewed.mjs'}]),/unexpected-package-path/);
+  assert.throws(()=>inspectEntries([...combined,sibling[0]]),/duplicate-package-path/);
+  assert.throws(()=>inspectEntries([...base,...sibling.map((f,i)=>i?f:{...f,mode:'120000'})]),/nonregular-package-entry/);
+  assert.throws(()=>inspectEntries(combined.map(f=>({...f,size:1024*1024}))),/package-total-size/);
 });
