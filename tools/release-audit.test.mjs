@@ -12,7 +12,7 @@ test('exact committed source inventory is deterministic and does not claim admis
   assert.deepEqual(a,b);
   assert.equal(a.commit,rev);
   assert.equal(a.status,'source-inventory-passed');
-  assert.equal(a.files.length,47);
+  assert.equal(a.files.length,57);
   assert.equal(a.components.hook_registrations,9);
   assert.equal(a.components.mcp_servers,1);
   assert.equal(a.native_host_qualified,false);
@@ -62,5 +62,14 @@ test('cross-platform receipts must match the independently recomputed exact cand
     const bad=structuredClone(b);mutate(bad);
     assert.throws(()=>reconcile(rev,[a,bad]),/receipt-content-mismatch/);
     assert.throws(()=>reconcile(rev,[bad,bad]),/receipt-content-mismatch/);
+  }
+});
+
+// Governance files must remain in the exact tree, including empty journals.
+test('required repository governance is preserved in the distribution inventory',()=>{
+  const base=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
+  for(const path of [".qortara/.gitignore",".qortara/ledger.jsonl",".qortara/shadow.jsonl","AGENTS.md","ARCHITECTURE_INDEX.md","CLAUDE.md","GEMINI.md","GOVERNANCE.md","docs/README.md","docs/architecture/multi-host-distribution.md"]){
+    assert.ok(base.some(f=>f.path===path),path);
+    assert.throws(()=>inspectEntries(base.filter(f=>f.path!==path)),/missing-package-path/);
   }
 });

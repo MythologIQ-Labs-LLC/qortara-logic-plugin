@@ -68,3 +68,109 @@ jobs:
           name: claude-reconciled-receipt
           path: ${{ runner.temp }}/claude-reconciled-receipt.json
           if-no-files-found: error
+
+  claude-marketplace-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DISABLE_AUTOUPDATER: '1'
+      DISABLE_TELEMETRY: '1'
+      DISABLE_ERROR_REPORTING: '1'
+      CLAUDE_CODE_PLUGIN_PREFER_HTTPS: '1'
+      ENABLE_CLAUDEAI_MCP_SERVERS: 'false'
+      GIT_TERMINAL_PROMPT: '0'
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Install pinned official Claude Code CLI (no inference)
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude-cli" --no-audit --no-fund @anthropic-ai/claude-code@2.1.332
+          echo "$RUNNER_TEMP/claude-cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Exercise public marketplace and exact candidate installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
+          export HOME="$RUNNER_TEMP/claude-smoke-home"
+          export CLAUDE_CONFIG_DIR="$HOME/.claude"
+          export GIT_CONFIG_GLOBAL=/dev/null
+          mkdir -p "$HOME" "$CLAUDE_CONFIG_DIR" "$RUNNER_TEMP/claude-smoke-project"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          claude --version
+          claude plugin validate "$GITHUB_WORKSPACE"
+          git clone --depth 1 --branch main https://github.com/MythologIQ-Labs-LLC/qortara-logic-plugin.git "$RUNNER_TEMP/public-main"
+          cd "$RUNNER_TEMP/claude-smoke-project"
+          id=qortara-logic@qortara-logic-plugin
+          claude plugin marketplace add MythologIQ-Labs-LLC/qortara-logic-plugin
+          claude plugin install "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/public-install.json"
+          verify_install() {
+            node --input-type=module - "$1" "$2" "$3" <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync, realpathSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import {join, relative, isAbsolute} from 'node:path';
+          const [list,root,enabled]=process.argv.slice(2);
+          const records=JSON.parse(readFileSync(list,'utf8'));
+          assert.ok(Array.isArray(records));
+          const matches=records.filter(r=>r.id==='qortara-logic@qortara-logic-plugin');
+          assert.equal(matches.length,1);
+          const record=matches[0];
+          assert.equal(record.enabled,enabled==='true');
+          assert.equal(record.scope,'user');
+          assert.equal((record.errors??[]).length,0);
+          const installed=realpathSync(record.installPath);
+          const rel=relative(realpathSync(process.env.CLAUDE_CONFIG_DIR),installed);
+          assert.ok(rel && !rel.startsWith('..') && !isAbsolute(rel),'install outside disposable config');
+          const paths=execFileSync('git',['-C',root,'ls-files','-z'],{encoding:'utf8'}).split('\0').filter(p=>
+            p==='.claude-plugin/plugin.json'||p==='.mcp.json'||p.startsWith('skills/')||
+            p.startsWith('agents/')||p.startsWith('commands/')||p.startsWith('hooks/')||
+            p.startsWith('references/')||p==='tools/delivery-preflight.mjs');
+          assert.ok(paths.includes('.claude-plugin/plugin.json')&&paths.includes('.mcp.json'));
+          assert.equal(paths.filter(p=>/^skills\/[^/]+\/SKILL\.md$/.test(p)).length,5);
+          for(const p of paths) assert.deepEqual(readFileSync(join(installed,p)),readFileSync(join(root,p)),p);
+          const manifest=JSON.parse(readFileSync(join(installed,'.claude-plugin/plugin.json'),'utf8'));
+          assert.equal(record.version,manifest.version);
+          const mcp=JSON.parse(readFileSync(join(installed,'.mcp.json'),'utf8'));
+          assert.deepEqual(mcp,{mcpServers:{'qortara-logic':{type:'http',url:'https://api.qortara.com/mcp'}}});
+          console.log(JSON.stringify({commit:execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+            version:manifest.version,verified_files:paths.length,enabled:record.enabled}));
+          NODE
+          }
+          verify_install "$RUNNER_TEMP/public-install.json" "$RUNNER_TEMP/public-main" true
+          claude plugin uninstall "$id" --scope user
+          claude plugin marketplace remove qortara-logic-plugin
+          export TEST_MARKET="$RUNNER_TEMP/pinned-marketplace"
+          mkdir -p "$TEST_MARKET/.claude-plugin"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const market=JSON.parse(readFileSync(join(process.env.GITHUB_WORKSPACE,'.claude-plugin/marketplace.json'),'utf8'));
+          assert.match(process.env.CANDIDATE_SHA,/^[a-f0-9]{40}$/);
+          assert.deepEqual(market.plugins[0].source,{source:'github',repo:'MythologIQ-Labs-LLC/qortara-logic-plugin'});
+          market.plugins[0].source.sha=process.env.CANDIDATE_SHA;
+          writeFileSync(join(process.env.TEST_MARKET,'.claude-plugin/marketplace.json'),JSON.stringify(market));
+          NODE
+          claude plugin marketplace add "$TEST_MARKET"
+          claude plugin install "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/candidate-install.json"
+          verify_install "$RUNNER_TEMP/candidate-install.json" "$GITHUB_WORKSPACE" true
+          claude plugin disable "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/candidate-disabled.json"
+          verify_install "$RUNNER_TEMP/candidate-disabled.json" "$GITHUB_WORKSPACE" false
+          claude plugin enable "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/candidate-enabled.json"
+          verify_install "$RUNNER_TEMP/candidate-enabled.json" "$GITHUB_WORKSPACE" true
+          claude plugin uninstall "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/candidate-uninstalled.json"
+          node -e "const a=require(process.env.RUNNER_TEMP+'/candidate-uninstalled.json');if(!Array.isArray(a)||a.some(r=>r.id==='qortara-logic@qortara-logic-plugin'))process.exit(1)"
+          claude plugin marketplace remove qortara-logic-plugin
+          echo 'Package lifecycle smoke passed; OAuth, model execution, upgrade and directory admission are not tested.'

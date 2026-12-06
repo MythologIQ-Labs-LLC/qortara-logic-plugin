@@ -6,6 +6,16 @@ import path from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
 
 const EXPECTED = new Set([
+  ".qortara/.gitignore",
+  ".qortara/ledger.jsonl",
+  ".qortara/shadow.jsonl",
+  "AGENTS.md",
+  "ARCHITECTURE_INDEX.md",
+  "CLAUDE.md",
+  "GEMINI.md",
+  "GOVERNANCE.md",
+  "docs/README.md",
+  "docs/architecture/multi-host-distribution.md",
   ".claude-plugin/marketplace.json",
   ".claude-plugin/plugin.json",
   ".github/workflows/public-skill-kit.yml",
