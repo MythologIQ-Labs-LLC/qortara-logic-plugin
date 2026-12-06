@@ -173,4 +173,34 @@ jobs:
           claude plugin list --json > "$RUNNER_TEMP/candidate-uninstalled.json"
           node -e "const a=require(process.env.RUNNER_TEMP+'/candidate-uninstalled.json');if(!Array.isArray(a)||a.some(r=>r.id==='qortara-logic@qortara-logic-plugin'))process.exit(1)"
           claude plugin marketplace remove qortara-logic-plugin
-          echo 'Package lifecycle smoke passed; OAuth, model execution, upgrade and directory admission are not tested.'
+          # Keep one marketplace identity and use supported update commands.
+          # Pin the real public predecessor first, then advance its source SHA.
+          export BASELINE_SHA="$(git -C "$RUNNER_TEMP/public-main" rev-parse HEAD)"
+          set_catalog_pin() {
+            node --input-type=module - "$1" <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const sha=process.argv[2];
+          assert.match(sha,/^[a-f0-9]{40}$/);
+          const file=join(process.env.TEST_MARKET,'.claude-plugin/marketplace.json');
+          const market=JSON.parse(readFileSync(file,'utf8'));
+          assert.equal(market.name,'qortara-logic-plugin');
+          assert.equal(market.plugins[0].source.repo,'MythologIQ-Labs-LLC/qortara-logic-plugin');
+          market.plugins[0].source.sha=sha;
+          writeFileSync(file,JSON.stringify(market));
+          NODE
+          }
+          set_catalog_pin "$BASELINE_SHA"
+          claude plugin marketplace add "$TEST_MARKET"
+          claude plugin install "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/upgrade-before.json"
+          verify_install "$RUNNER_TEMP/upgrade-before.json" "$RUNNER_TEMP/public-main" true
+          set_catalog_pin "$CANDIDATE_SHA"
+          claude plugin marketplace update qortara-logic-plugin
+          claude plugin update "$id" --scope user
+          claude plugin list --json > "$RUNNER_TEMP/upgrade-after.json"
+          verify_install "$RUNNER_TEMP/upgrade-after.json" "$GITHUB_WORKSPACE" true
+          claude plugin uninstall "$id" --scope user
+          claude plugin marketplace remove qortara-logic-plugin
+          echo 'Package lifecycle and pinned upgrade smoke passed; OAuth, model execution and directory admission are not tested.'
