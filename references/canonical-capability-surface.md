@@ -8,7 +8,7 @@ Five skills: Orient, Govern, Deliver, Assure and Improve. Each is a set of instr
 
 ## Hosted tools
 
-The 12 evaluators below are the **historical hosted baseline**, not a maximum. The backend may add tools such as qortara_repository_init and canonical workflow resources without adding any plugin-facing skills. Verify actual deployment with authenticated qortara_capabilities; sources may be ahead of Cloudflare. Most evaluators act on caller-supplied data, while initialization and workflow resource tools can return canonical **server-owned templates**. None receives GitHub write authority.
+The 12 evaluators below are the **historical hosted baseline**, not a maximum. The backend may add tools such as qortara_repository_prepare and canonical workflow resources without adding any plugin-facing skills. Verify actual deployment with authenticated qortara_capabilities; sources may be ahead of Cloudflare. Most evaluators act on caller-supplied data, while initialization and workflow resource tools can return canonical **server-owned templates**. None receives GitHub write authority.
 
 | Tool | What it does |
 |---|---|
@@ -25,7 +25,7 @@ The 12 evaluators below are the **historical hosted baseline**, not a maximum. T
 | `qortara_compliance_controls` | Returns bundled mappings to EU AI Act, NIST AI RMF and SSDF references. An alignment aid, not a compliance determination. |
 | `qortara_compliance_report` | Computes coverage over supplied facts. Unverified facts are not attested evidence or a certification. |
 
-| `qortara_repository_init` (later backend contract) | Returns canonical repository initialization manifest and individually requested template files. The connected host separately reads/writes the customer repository under its own permissions. Availability must be verified live. |
+| `qortara_repository_prepare` (later backend contract) | Returns canonical repository initialization manifest and individually requested template files. The connected host separately reads/writes the customer repository under its own permissions. Availability must be verified live. |
 
 ## Limits
 
