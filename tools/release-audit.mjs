@@ -64,6 +64,51 @@ const EXPECTED = new Set([
   "tools/skill-kit.mjs",
   "tools/skill-kit.test.mjs"
 ]);
+// Reviewed optional sibling inventory from Antigravity PR #16.
+// Presence is structural only, not release admission or host qualification.
+const ANTIGRAVITY = new Set([
+  ".github/workflows/antigravity-plugin.yml",
+  "antigravity/README.md",
+  "antigravity/agents/qortara-architect.md",
+  "antigravity/agents/qortara-governor.md",
+  "antigravity/agents/qortara-implementer.md",
+  "antigravity/agents/qortara-reconciler.md",
+  "antigravity/agents/qortara-reviewer.md",
+  "antigravity/agents/qortara-verifier.md",
+  "antigravity/assets/qortara-logic.png",
+  "antigravity/hooks.json",
+  "antigravity/lib/capability-discovery.mjs",
+  "antigravity/lib/orchestration-adapter.mjs",
+  "antigravity/lib/resource-policy.mjs",
+  "antigravity/mcp_config.json",
+  "antigravity/plugin.json",
+  "antigravity/references/antigravity-capability-matrix.md",
+  "antigravity/references/antigravity-orchestration.md",
+  "antigravity/references/antigravity-resource-policy.md",
+  "antigravity/references/branding.md",
+  "antigravity/references/canonical-capability-surface.md",
+  "antigravity/references/evaluator-applicability.md",
+  "antigravity/references/evaluator-audit-verdict.md",
+  "antigravity/references/evaluator-compliance.md",
+  "antigravity/references/evaluator-evidence-integrity.md",
+  "antigravity/references/evaluator-policy.md",
+  "antigravity/references/evaluator-remediation.md",
+  "antigravity/references/host-repository-bridge.md",
+  "antigravity/references/unified-system.md",
+  "antigravity/rules/AGENTS.md",
+  "antigravity/scripts/qortara-advisory-hook.mjs",
+  "antigravity/scripts/qortara-orchestrate.mjs",
+  "antigravity/skills/qortara-assure/SKILL.md",
+  "antigravity/skills/qortara-deliver/SKILL.md",
+  "antigravity/skills/qortara-govern/SKILL.md",
+  "antigravity/skills/qortara-improve/SKILL.md",
+  "antigravity/skills/qortara-orient/SKILL.md",
+  "tests/antigravity/hooks.test.mjs",
+  "tests/antigravity/non-interference.test.mjs",
+  "tests/antigravity/orchestrate-cli.test.mjs",
+  "tests/antigravity/orchestration-conformance.test.mjs",
+  "tests/antigravity/plugin-manifest.test.mjs"
+]);
 const SHA = /^[a-f0-9]{40}$/;
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_TOTAL = 8 * 1024 * 1024;
@@ -74,7 +119,7 @@ export function inspectEntries(entries) {
   const seen=new Set();
   let total=0;
   for(const entry of entries){
-    requireThat(EXPECTED.has(entry.path),'unexpected-package-path');
+    requireThat(EXPECTED.has(entry.path)||ANTIGRAVITY.has(entry.path),'unexpected-package-path');
     requireThat(!seen.has(entry.path),'duplicate-package-path');
     seen.add(entry.path);
     requireThat(entry.mode==='100644' && entry.type==='blob' && SHA.test(entry.sha),'nonregular-package-entry');
@@ -82,7 +127,9 @@ export function inspectEntries(entries) {
     total+=entry.size;
     requireThat(total<=MAX_TOTAL,'package-total-size');
   }
-  requireThat(seen.size===EXPECTED.size,'missing-package-path');
+  requireThat([...EXPECTED].every(path=>seen.has(path)),'missing-package-path');
+  const hostCount=[...ANTIGRAVITY].filter(path=>seen.has(path)).length;
+  requireThat(hostCount===0||hostCount===ANTIGRAVITY.size,'incomplete-antigravity-inventory');
   return total;
 }
 
