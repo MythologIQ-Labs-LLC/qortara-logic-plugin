@@ -23,7 +23,7 @@ The public plugin is distributed from this GitHub repository. **Approval for a p
 
 ## Claude Code: install the plugin
 
-**Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime, hooks, or background server.
+**Requirements:** Claude Code, access to the public GitHub repository, and the ability to complete an OAuth login. The public plugin contains no local Qortara engine, Python runtime or background server. The Claude Code edition also includes native subagents and a local advisory session-start hook, optional file-change review, execution evidence reminders, scoped completion review and context-compaction continuity. Claude Code 2.1.323+ is the intended support floor, not a host-enforced version restriction. Node.js 22+ on PATH is required for hooks; missing Node produces host errors on matching events. The hooks make no hosted calls. See [native integration](references/claude-native.md).
 
 **Option A: one-step install in a Claude Code session** (Claude Code 2.1.275 or later):
 
@@ -125,7 +125,7 @@ See [CONNECT.md](CONNECT.md) for a generic setup, security boundaries, troublesh
 | **Assure** (`qortara-assure`) | Check CI, review, audit, evidence integrity and release readiness |
 | **Improve** (`qortara-improve`) | Investigate recurring failures and propose evidence-based corrective actions |
 
-These are **exactly five public entrypoints** in Claude and ChatGPT's intended orchestration design. The hosted MCP provides the underlying tools and canonical workflows. Its catalog can grow without adding a sixth skill. For example, governance initialization, CI Guard and Repository Delivery Assessor are **backend capabilities**, not separately installable public skills. **Invoke `qortara_capabilities` to see what is deployed**, not what merely exists in source.
+These are **five canonical workflow skills** across the host editions. Claude Code also exposes two user-invoked native commands, which its host may count as skills (seven discovered entries total). The hosted MCP provides the underlying tools and canonical workflows. Its catalog can grow without adding a sixth skill. For example, governance initialization, CI Guard and Repository Delivery Assessor are **backend capabilities**, not separately installable public skills. **Invoke `qortara_capabilities` to see what is deployed**, not what merely exists in source.
 
 ## Permissions, data and availability
 
@@ -147,3 +147,13 @@ These are **exactly five public entrypoints** in Claude and ChatGPT's intended o
 **Support:** [qortara.com/support](https://www.qortara.com/support/) · [Security reporting](SECURITY.md) · [Plugin license](LICENSE)
 
 *Qortara Logic provides governance and evidence evaluation, not legal advice, regulatory certification, an independent audit, or authority to change your repository.*
+
+### Claude Code parallel delivery
+
+The native `/qortara-logic:parallel-delivery` command coordinates authorized independent lanes. See [parallel delivery preflight](references/parallel-delivery.md) for the explicit plan, worktree and verification boundaries. It does not change CI or release policy.
+
+### Independent host editions
+
+Claude Code and ChatGPT have separate release packages and versioning. See [host edition and release custody](references/host-editions.md). Use `/qortara-logic:governance-checkpoint` for an explicit authenticated policy or evidence checkpoint; it is not automatic enforcement.
+
+Optional Claude Code model-aware routing proposes models and effort per lane, including low-effort mechanical tasks and stronger review lanes. It checks a supplied estimate and concurrency budget without dispatching agents or claiming token savings. See [parallel delivery](references/parallel-delivery.md). Native behavior and realized savings require separate qualification.

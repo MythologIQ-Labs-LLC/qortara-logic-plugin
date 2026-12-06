@@ -129,3 +129,16 @@ test('Orient routes governance initialization and maintenance within five distri
     assert.equal((await runSkillKit('verify', root)).missing, 0);
   });
 });
+
+test('portable export does not carry Claude-native execution or publication components', async () => {
+  await fixture(async root => {
+    const result=await runSkillKit('install',root);
+    assert.equal(result.present,12);
+    for(const rel of ['.claude-plugin','.mcp.json','hooks','agents','commands','tools','evals','references/claude-native.md','references/parallel-delivery.md','references/host-editions.md']){
+      assert.equal(await exists(path.join(root,rel)),false,rel);
+    }
+    const portable=await readFile(path.join(root,'skills/qortara-govern/SKILL.md'),'utf8');
+    assert.match(portable,/qortara_repository_prepare/);
+    assert.doesNotMatch(portable,/CLAUDE_PLUGIN_OPTION_|CLAUDE_PLUGIN_ROOT|governance-checkpoint/);
+  });
+});

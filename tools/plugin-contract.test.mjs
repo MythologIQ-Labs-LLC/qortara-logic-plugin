@@ -27,7 +27,7 @@ test('one public Claude plugin exposes exactly five Qortara orchestration skills
 });
 
 test('backend capabilities are routed through existing five skills, with host-only writes', async () => {
-  assert.match(await read('skills/qortara-govern/SKILL.md'), /qortara_repository_init/);
+  assert.match(await read('skills/qortara-govern/SKILL.md'), /qortara_repository_prepare/);
   const deliver = await read('skills/qortara-deliver/SKILL.md');
   assert.match(deliver, /repository-refactor/);
   assert.match(deliver, /workflow_digest/);
@@ -82,4 +82,15 @@ test('hosted init handles throttling and locked governance without inventing com
   const skills = (await readdir(path.join(root, 'skills'), {withFileTypes:true}))
     .filter(x => x.isDirectory()).map(x => x.name).sort();
   assert.deepEqual(skills, [...expected].sort());
+});
+
+// The hosted tool was renamed without a compatibility alias; native CLI commands are separate.
+test('public skill kit uses the current repository preparation tool', async () => {
+  const files = ['references/canonical-capability-surface.md','references/unified-system.md','skills/qortara-govern/SKILL.md','skills/qortara-orient/SKILL.md','references/host-repository-bridge.md'];
+  for (const file of files) {
+    const body = await read(file);
+    assert.match(body, /\bqortara_repository_prepare\b/);
+    assert.doesNotMatch(body, /\bqortara_repository_init\b/);
+  }
+  assert.match(await read('skills/qortara-orient/SKILL.md'), /qortara repository init/);
 });
