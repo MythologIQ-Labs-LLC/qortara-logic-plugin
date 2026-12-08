@@ -12,7 +12,7 @@ test('exact committed source inventory is deterministic and does not claim admis
   assert.deepEqual(a,b);
   assert.equal(a.commit,rev);
   assert.equal(a.status,'source-inventory-passed');
-  assert.ok([57,98].includes(a.files.length));
+  assert.ok([57,100].includes(a.files.length));
   assert.equal(a.components.hook_registrations,9);
   assert.equal(a.components.mcp_servers,1);
   assert.equal(a.native_host_qualified,false);
@@ -107,6 +107,7 @@ const siblingPaths = [
   "antigravity/references/unified-system.md",
   "antigravity/rules/AGENTS.md",
   "antigravity/scripts/qortara-advisory-hook.mjs",
+  "antigravity/scripts/qortara-native-pilot-hook.mjs",
   "antigravity/scripts/qortara-orchestrate.mjs",
   "antigravity/skills/qortara-assure/SKILL.md",
   "antigravity/skills/qortara-deliver/SKILL.md",
@@ -114,6 +115,7 @@ const siblingPaths = [
   "antigravity/skills/qortara-improve/SKILL.md",
   "antigravity/skills/qortara-orient/SKILL.md",
   "tests/antigravity/hooks.test.mjs",
+  "tests/antigravity/native-pilot-hook.test.mjs",
   "tests/antigravity/non-interference.test.mjs",
   "tests/antigravity/orchestrate-cli.test.mjs",
   "tests/antigravity/orchestration-conformance.test.mjs",
@@ -125,7 +127,7 @@ test('Claude and complete Antigravity inventories coexist without waiving requir
   const sibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
   const combined=[...base,...sibling];
   assert.equal(base.length,57);
-  assert.equal(combined.length,98);
+  assert.equal(combined.length,100);
   assert.doesNotThrow(()=>inspectEntries(base));
   assert.doesNotThrow(()=>inspectEntries(combined));
   for(const f of base) {
