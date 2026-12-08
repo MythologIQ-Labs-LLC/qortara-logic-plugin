@@ -14,7 +14,7 @@ export function evaluate(raw, env, spawn = spawnSync) {
     const payload = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
     if (!payload || payload.hook_event_name !== 'PreToolUse' || typeof payload.session_id !== 'string' || !payload.session_id || typeof payload.cwd !== 'string' || typeof payload.tool_name !== 'string') return deny();
     const [root,grant,pin,python,src] = ['ROOT','GRANT','PIN','PYTHON','SRC'].map(k=>env['QORTARA_NATIVE_PILOT_'+k]);
-    if (env.QORTARA_NATIVE_PILOT_ARMED !== '1' || ![root,grant,pin,python,src].every(v=>typeof v==='string' && isAbsolute(v))) return deny();
+    if (env.QORTARA_NATIVE_PILOT_ARMED !== '1' || ![root,grant,python,src].every(v=>typeof v==='string' && isAbsolute(v)) || typeof pin!=='string' || !/^[a-f0-9]{64}$/.test(pin)) return deny();
     // Engine, interpreter, environment and grant custody are operator prerequisites.
     // No shell, no host permission grant, no raw engine output reflected.
     const childEnv = Object.fromEntries(Object.entries(env).filter(([k])=>!/^PYTHON/i.test(k)));

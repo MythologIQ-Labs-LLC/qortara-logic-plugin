@@ -170,7 +170,7 @@ test('native pilot is dormant by default and refusal-only when armed',async()=>{
  const {evaluate}=await import('../hooks/native-pilot.mjs');
  const {resolve}=await import('node:path');
  const root=resolve('fixture-root');
- const env={QORTARA_NATIVE_PILOT_ARMED:'1',...Object.fromEntries(['ROOT','GRANT','PIN','PYTHON','SRC'].map(k=>['QORTARA_NATIVE_PILOT_'+k,resolve(root,k)]))};
+ const env={QORTARA_NATIVE_PILOT_ARMED:'1',...Object.fromEntries(['ROOT','GRANT','PYTHON','SRC'].map(k=>['QORTARA_NATIVE_PILOT_'+k,resolve(root,k)])),QORTARA_NATIVE_PILOT_PIN:'a'.repeat(64)};
  const raw=Buffer.from(JSON.stringify({hook_event_name:'PreToolUse',session_id:'fixture',cwd:root,tool_name:'Bash',tool_input:{command:'SECRET_CANARY'}}));
  const success={status:0,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)};
  const refused=x=>assert.equal(x.hookSpecificOutput.permissionDecision,'deny');
@@ -178,10 +178,11 @@ test('native pilot is dormant by default and refusal-only when armed',async()=>{
  assert.deepEqual(evaluate(raw,{},never),{});
  refused(evaluate(raw,{QORTARA_NATIVE_PILOT_ROOT:root},never));
  refused(evaluate(Buffer.from('{'),env,never));
+ refused(evaluate(raw,{...env,QORTARA_NATIVE_PILOT_PIN:resolve(root,'pin.txt')},never));
  refused(evaluate(Buffer.alloc(65537),env,never));
  assert.deepEqual(evaluate(raw,env,(exe,args,options)=>{
    assert.equal(exe,env.QORTARA_NATIVE_PILOT_PYTHON);
-   assert.ok(args.includes('claude'));assert.ok(args.includes('--pilot-pin'));
+   assert.ok(args.includes('claude'));assert.equal(args[args.indexOf('--pilot-pin')+1],env.QORTARA_NATIVE_PILOT_PIN);
    assert.equal(options.shell,false);assert.equal(options.input,raw);
    return success;
  }),{});
