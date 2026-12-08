@@ -121,7 +121,8 @@ const siblingPaths = [
 ];
 test('Claude and complete Antigravity inventories coexist without waiving required paths',()=>{
   const entries=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
-  const base=entries.filter(f=>!siblingPaths.includes(f.path));
+  const allSiblingPaths=[...siblingPaths,'antigravity/scripts/qortara-native-pilot-hook.mjs','tests/antigravity/native-pilot-hook.test.mjs'];
+  const base=entries.filter(f=>!allSiblingPaths.includes(f.path));
   const sibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
   const combined=[...base,...sibling];
   assert.equal(base.length,57);
@@ -142,7 +143,8 @@ test('Claude and complete Antigravity inventories coexist without waiving requir
 
 test('transitional pre-admission validates exact baseline and pilot inventories and rejects partial or substituted sets',()=>{
   const entries=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
-  const base=entries.filter(f=>!siblingPaths.includes(f.path));
+  const allSiblingPaths=[...siblingPaths,'antigravity/scripts/qortara-native-pilot-hook.mjs','tests/antigravity/native-pilot-hook.test.mjs'];
+  const base=entries.filter(f=>!allSiblingPaths.includes(f.path));
   const baselineSibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
   const pilotAdditions=[
     'antigravity/scripts/qortara-native-pilot-hook.mjs',
