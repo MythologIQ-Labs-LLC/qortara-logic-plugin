@@ -12,7 +12,7 @@ test('exact committed source inventory is deterministic and does not claim admis
   assert.deepEqual(a,b);
   assert.equal(a.commit,rev);
   assert.equal(a.status,'source-inventory-passed');
-  assert.ok([57,98,100].includes(a.files.length));
+  assert.ok([57,100].includes(a.files.length));
   assert.equal(a.components.hook_registrations,9);
   assert.equal(a.components.mcp_servers,1);
   assert.equal(a.native_host_qualified,false);
@@ -107,6 +107,7 @@ const siblingPaths = [
   "antigravity/references/unified-system.md",
   "antigravity/rules/AGENTS.md",
   "antigravity/scripts/qortara-advisory-hook.mjs",
+  "antigravity/scripts/qortara-native-pilot-hook.mjs",
   "antigravity/scripts/qortara-orchestrate.mjs",
   "antigravity/skills/qortara-assure/SKILL.md",
   "antigravity/skills/qortara-deliver/SKILL.md",
@@ -114,6 +115,7 @@ const siblingPaths = [
   "antigravity/skills/qortara-improve/SKILL.md",
   "antigravity/skills/qortara-orient/SKILL.md",
   "tests/antigravity/hooks.test.mjs",
+  "tests/antigravity/native-pilot-hook.test.mjs",
   "tests/antigravity/non-interference.test.mjs",
   "tests/antigravity/orchestrate-cli.test.mjs",
   "tests/antigravity/orchestration-conformance.test.mjs",
@@ -126,7 +128,7 @@ test('Claude and complete Antigravity inventories coexist without waiving requir
   const sibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
   const combined=[...base,...sibling];
   assert.equal(base.length,57);
-  assert.equal(combined.length,98);
+  assert.equal(combined.length,100);
   assert.doesNotThrow(()=>inspectEntries(base));
   assert.doesNotThrow(()=>inspectEntries(combined));
   for(const f of base) {
@@ -139,31 +141,4 @@ test('Claude and complete Antigravity inventories coexist without waiving requir
   assert.throws(()=>inspectEntries([...combined,sibling[0]]),/duplicate-package-path/);
   assert.throws(()=>inspectEntries([...base,...sibling.map((f,i)=>i?f:{...f,mode:'120000'})]),/nonregular-package-entry/);
   assert.throws(()=>inspectEntries(combined.map(f=>({...f,size:1024*1024}))),/package-total-size/);
-});
-
-test('transitional pre-admission validates exact baseline and pilot inventories and rejects partial or substituted sets',()=>{
-  const entries=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
-  const allSiblingPaths=[...siblingPaths,'antigravity/scripts/qortara-native-pilot-hook.mjs','tests/antigravity/native-pilot-hook.test.mjs'];
-  const base=entries.filter(f=>!allSiblingPaths.includes(f.path));
-  const baselineSibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
-  const pilotAdditions=[
-    'antigravity/scripts/qortara-native-pilot-hook.mjs',
-    'tests/antigravity/native-pilot-hook.test.mjs'
-  ].map(path=>({path,size:1,sha:'b'.repeat(40),mode:'100644',type:'blob'}));
-  const combinedPilot=[...base,...baselineSibling,...pilotAdditions];
-
-  assert.equal(combinedPilot.length,100);
-  assert.doesNotThrow(()=>inspectEntries(base));
-  assert.doesNotThrow(()=>inspectEntries([...base,...baselineSibling]));
-  assert.doesNotThrow(()=>inspectEntries(combinedPilot));
-
-  // Partial pilot additions (42 sibling files) must fail
-  assert.throws(()=>inspectEntries([...base,...baselineSibling,pilotAdditions[0]]),/incomplete-antigravity-inventory/);
-  assert.throws(()=>inspectEntries([...base,...baselineSibling,pilotAdditions[1]]),/incomplete-antigravity-inventory/);
-
-  // Unauthorized substitution (41 sibling files: 40 baseline + 1 pilot) must fail
-  assert.throws(()=>inspectEntries([...base,...baselineSibling.slice(1),pilotAdditions[0]]),/incomplete-antigravity-inventory/);
-
-  // Unexpected additional file must fail
-  assert.throws(()=>inspectEntries([...combinedPilot,{path:'antigravity/unreviewed.mjs',size:1,sha:'c'.repeat(40),mode:'100644',type:'blob'}]),/unexpected-package-path/);
 });
