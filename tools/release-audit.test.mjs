@@ -12,8 +12,8 @@ test('exact committed source inventory is deterministic and does not claim admis
   assert.deepEqual(a,b);
   assert.equal(a.commit,rev);
   assert.equal(a.status,'source-inventory-passed');
-  assert.ok([57,100].includes(a.files.length));
-  assert.equal(a.components.hook_registrations,9);
+  assert.ok([58,101].includes(a.files.length));
+  assert.equal(a.components.hook_registrations,10);
   assert.equal(a.components.mcp_servers,1);
   assert.equal(a.native_host_qualified,false);
   assert.equal(a.portal_validated,false);
@@ -127,8 +127,8 @@ test('Claude and complete Antigravity inventories coexist without waiving requir
   const base=entries.filter(f=>!allSiblingPaths.includes(f.path));
   const sibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
   const combined=[...base,...sibling];
-  assert.equal(base.length,57);
-  assert.equal(combined.length,100);
+  assert.equal(base.length,58);
+  assert.equal(combined.length,101);
   assert.doesNotThrow(()=>inspectEntries(base));
   assert.doesNotThrow(()=>inspectEntries(combined));
   for(const f of base) {
