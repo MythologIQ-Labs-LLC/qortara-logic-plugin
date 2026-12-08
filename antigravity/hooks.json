@@ -15,5 +15,27 @@
         "timeout": 5
       }
     ]
+  },
+  "qortara-native-pilot": {
+    "enabled": false,
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/qortara-native-pilot-hook.mjs --event PreToolUse",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/qortara-native-pilot-hook.mjs --event Stop",
+        "timeout": 15
+      }
+    ]
   }
 }
