@@ -19,7 +19,7 @@ Qortara Logic helps an AI coding assistant understand a project, apply its gover
 | **Codex CLI** | [Connect MCP and optionally install skills](#codex-cli-and-other-skill-aware-hosts) | Hosted MCP; optionally all five local skill instructions |
 | **Other clients** | [Connect an MCP-compatible host](#other-ai-clients) | Hosted tools if the host supports remote HTTP MCP and compatible OAuth; skill support varies |
 
-The public plugin is distributed from this GitHub repository. **Approval for a public ChatGPT or Claude directory listing is separate from installing from GitHub or connecting a custom MCP server.**
+The public Claude plugin is distributed through this custom GitHub-hosted marketplace, distinct from an official Anthropic directory listing. ChatGPT distribution is separate. **Approval for a public ChatGPT or Claude directory listing is separate from installing from GitHub or connecting a custom MCP server.**
 
 ## Claude Code: install the plugin
 

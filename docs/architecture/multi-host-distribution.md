@@ -1,6 +1,6 @@
 # Multi-host public distribution
 
-Status: owner-approved target architecture, 2026-12-04; implementation and publication not yet qualified. Source decision: owner conversation and [Antigravity scope #532](https://github.com/MythologIQ-Labs-LLC/qortara-logic/issues/532).
+Status: owner-approved target architecture, 2026-12-04; root Claude and Antigravity source integrated; remaining host acceptance and publication not established. Source decision: owner conversation and [Antigravity scope #532](https://github.com/MythologIQ-Labs-LLC/qortara-logic/issues/532).
 
 ## Decision
 
