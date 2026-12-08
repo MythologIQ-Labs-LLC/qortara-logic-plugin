@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { evaluateNativePilotHook } from '../scripts/qortara-native-pilot-hook.mjs';
+import { evaluateNativePilotHook } from '../../antigravity/scripts/qortara-native-pilot-hook.mjs';
 
 const PYTHON = 'C:\\dev\\mythologiq\\qortara\\wt-rc1-253\\.venv\\Scripts\\python.exe';
 const SRC = 'C:\\dev\\mythologiq\\qortara\\wt-559-multi-host\\src';
