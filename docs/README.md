@@ -4,7 +4,7 @@ This is the canonical owner register for the public distribution repository, not
 
 | Scope | Owning decision or contract | Status |
 | --- | --- | --- |
-| Public distribution structure and package isolation | [Multi-host distribution](architecture/multi-host-distribution.md) | Owner-directed target; implementation not yet qualified |
+| Public distribution structure and package isolation | [Multi-host distribution](architecture/multi-host-distribution.md) | Root Claude and Antigravity packages integrated; release and remaining host acceptance separate |
 | Existing hosted product and authority boundary | [Public unified system](../references/unified-system.md) | Existing public contract; live capabilities require readback |
 | Hosted capabilities | [Canonical capability surface](../references/canonical-capability-surface.md) | Historical baseline; discover current capabilities |
 | Governance and authority | [Governance](../GOVERNANCE.md) | Initialization candidate; verify actual owner and host grants |

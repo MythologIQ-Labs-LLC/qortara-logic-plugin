@@ -34,6 +34,7 @@ const EXPECTED = new Set([
   "hooks/completion-review.mjs",
   "hooks/execution-evidence.mjs",
   "hooks/hooks.json",
+  "hooks/native-pilot.mjs",
   "hooks/session-context.mjs",
   "hooks/write-review.mjs",
   "references/branding.md",
@@ -143,7 +144,7 @@ const hook=(file,...args)=>({type:'command',command:'node',args:['${CLAUDE_PLUGI
 const entry=(matcher,h)=>({...(matcher?{matcher}:{}),hooks:[h]});
 const expectedHooks={
   SessionStart:[entry('startup|resume|clear|fork',hook('session-context.mjs')),entry('compact',hook('session-context.mjs','compact'))],
-  PreToolUse:[entry('Write|Edit|MultiEdit|NotebookEdit',hook('write-review.mjs'))],
+  PreToolUse:[entry('Write|Edit|MultiEdit|NotebookEdit',hook('write-review.mjs')),entry('*',{...hook('native-pilot.mjs'),timeout:15})],
   PostToolUse:[entry('Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hook('execution-evidence.mjs','PostToolUse'))],
   PostToolUseFailure:[entry('Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit',hook('execution-evidence.mjs','PostToolUseFailure'))],
   TaskCompleted:[entry(null,hook('completion-review.mjs','TaskCompleted'))],
@@ -173,7 +174,7 @@ export function inspectConfig(read) {
   requireThat(p.name===m.name&&same(p.source,{source:'github',repo:'MythologIQ-Labs-LLC/qortara-logic-plugin'}),'marketplace-source');
   requireThat(same(mcp,{mcpServers:{'qortara-logic':{type:'http',url:'https://api.qortara.com/mcp'}}}),'mcp-contract');
   requireThat(same(hooks,{hooks:expectedHooks}),'hook-contract');
-  return {version:m.version,skills:5,agents:3,commands:2,hook_events:8,hook_registrations:9,mcp_servers:1};
+  return {version:m.version,skills:5,agents:3,commands:2,hook_events:8,hook_registrations:10,mcp_servers:1};
 }
 function git(args,maxBuffer=MAX_FILE+65536) {
   const result=spawnSync('git',['--no-replace-objects',...args],{maxBuffer,timeout:15000,windowsHide:true});
