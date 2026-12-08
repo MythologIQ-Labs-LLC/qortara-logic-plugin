@@ -64,9 +64,11 @@ const EXPECTED = new Set([
   "tools/skill-kit.mjs",
   "tools/skill-kit.test.mjs"
 ]);
-// Reviewed optional sibling inventory from Antigravity PR #16.
+// Reviewed optional sibling inventory from Antigravity PR #16 (41 files) plus bounded
+// transitional #559/#561 pilot additions (2 files) for pre-admission sequencing.
+// Stage 2 (PR #19) performs the final tightening step removing ANTIGRAVITY_BASELINE once PR #18 lands.
 // Presence is structural only, not release admission or host qualification.
-const ANTIGRAVITY = new Set([
+const ANTIGRAVITY_BASELINE = new Set([
   ".github/workflows/antigravity-plugin.yml",
   "antigravity/README.md",
   "antigravity/agents/qortara-architect.md",
@@ -109,6 +111,11 @@ const ANTIGRAVITY = new Set([
   "tests/antigravity/orchestration-conformance.test.mjs",
   "tests/antigravity/plugin-manifest.test.mjs"
 ]);
+const ANTIGRAVITY_PILOT_ADDITIONS = new Set([
+  "antigravity/scripts/qortara-native-pilot-hook.mjs",
+  "tests/antigravity/native-pilot-hook.test.mjs"
+]);
+const ANTIGRAVITY = new Set([...ANTIGRAVITY_BASELINE, ...ANTIGRAVITY_PILOT_ADDITIONS]);
 const SHA = /^[a-f0-9]{40}$/;
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_TOTAL = 8 * 1024 * 1024;
@@ -128,8 +135,14 @@ export function inspectEntries(entries) {
     requireThat(total<=MAX_TOTAL,'package-total-size');
   }
   requireThat([...EXPECTED].every(path=>seen.has(path)),'missing-package-path');
-  const hostCount=[...ANTIGRAVITY].filter(path=>seen.has(path)).length;
-  requireThat(hostCount===0||hostCount===ANTIGRAVITY.size,'incomplete-antigravity-inventory');
+  const sameSet = (a, b) => a.size === b.size && [...a].every(p => b.has(p));
+  const antigravitySeen = new Set([...seen].filter(p => ANTIGRAVITY.has(p)));
+  requireThat(
+    antigravitySeen.size === 0 ||
+      sameSet(antigravitySeen, ANTIGRAVITY_BASELINE) ||
+      sameSet(antigravitySeen, ANTIGRAVITY),
+    'incomplete-antigravity-inventory'
+  );
   return total;
 }
 
