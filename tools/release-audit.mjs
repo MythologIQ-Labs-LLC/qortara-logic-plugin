@@ -64,7 +64,7 @@ const EXPECTED = new Set([
   "tools/skill-kit.mjs",
   "tools/skill-kit.test.mjs"
 ]);
-// Reviewed optional sibling inventory from Antigravity PR #16.
+// Reviewed optional sibling inventory from Antigravity PR #16 + #559/#561 native pilot (43 files).
 // Presence is structural only, not release admission or host qualification.
 const ANTIGRAVITY = new Set([
   ".github/workflows/antigravity-plugin.yml",
@@ -130,8 +130,12 @@ export function inspectEntries(entries) {
     requireThat(total<=MAX_TOTAL,'package-total-size');
   }
   requireThat([...EXPECTED].every(path=>seen.has(path)),'missing-package-path');
-  const hostCount=[...ANTIGRAVITY].filter(path=>seen.has(path)).length;
-  requireThat(hostCount===0||hostCount===ANTIGRAVITY.size,'incomplete-antigravity-inventory');
+  const sameSet = (a, b) => a.size === b.size && [...a].every(p => b.has(p));
+  const antigravitySeen = new Set([...seen].filter(p => ANTIGRAVITY.has(p)));
+  requireThat(
+    antigravitySeen.size === 0 || sameSet(antigravitySeen, ANTIGRAVITY),
+    'incomplete-antigravity-inventory'
+  );
   return total;
 }
 
