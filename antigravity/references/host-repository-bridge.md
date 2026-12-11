@@ -4,7 +4,7 @@ The public Qortara Logic plugin has **exactly five entrypoint skills**: Orient, 
 
 ## Discovery, routing and execution contract for all five skills
 
-1. Call the authenticated qortara_capabilities tool in the current host session, inspect advertised tool names and input schemas, and distinguish the running deployed service from repository source. A historical list of 12 evaluator tools is not a cap. A configured MCP connection is not a verified call.
+1. Call the authenticated qortara_capabilities tool in the current host session, inspect advertised tool names and input schemas, and distinguish the running deployed service from repository source. A historical list of evaluator tools is not a cap, and documentation never states the current tool count. A configured MCP connection is not a verified call.
 2. Choose one of the five skills and a supported backend tool or canonical workflow resource; do not invent an unadvertised tool. Use a manifest-listed workflow_path and matching workflow_digest/revision when the service exposes typed resource retrieval. Refuse missing or stale resources instead of improvising an incomplete workflow.
 3. Qortara Logic **never receives GitHub write authority**. Hosted MCP responses are guidance, bounded evaluations or canonical server-owned resources. The connected ChatGPT/Claude host separately reads and writes repository files, runs tests and merges changes using its own authorization, with exact source revision and readback evidence.
 4. Keep governance source acceptance, actual host authority, independent review and execution receipts separate. A policy ALLOW, route preview, validated gate artifact or generated governance draft does not constitute an authorized change, accepted policy or successful outcome.
