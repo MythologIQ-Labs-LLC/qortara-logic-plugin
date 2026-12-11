@@ -35,7 +35,37 @@ test('backend capabilities are routed through existing five skills, with host-on
   assert.match(await read('skills/qortara-improve/SKILL.md'), /Repository Delivery Assessor/);
   const bridge = await read('references/host-repository-bridge.md');
   assert.match(bridge, /never receives GitHub write authority/);
-  assert.match(bridge, /12 evaluator tools is not a cap/);
+  assert.match(bridge, /historical list of evaluator tools is not a cap/);
+});
+
+// The hosted backend grows independently of this repository, so any tool count
+// written into shipped Markdown goes stale. Only live qortara_capabilities may
+// report the current count.
+const NUMBER_WORDS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty';
+const TOOL_COUNT = new RegExp('\\b(?:\\d+|' + NUMBER_WORDS + ')(?:[- ](?:' + NUMBER_WORDS + '))?[- ](?:[a-z-]+ ){0,3}(?:tools|evaluators)\\b', 'i');
+
+async function shippedMarkdown(dir = '') {
+  const out = [];
+  for (const entry of await readdir(path.join(root, dir), { withFileTypes: true })) {
+    const relative = dir ? dir + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) {
+      if (['.git', 'node_modules', 'antigravity', 'tests', 'docs'].includes(entry.name) && !dir) continue;
+      out.push(...await shippedMarkdown(relative));
+    } else if (entry.name.endsWith('.md')) out.push(relative);
+  }
+  return out;
+}
+
+test('shipped documentation never hard-codes the hosted tool count', async () => {
+  const files = await shippedMarkdown();
+  assert.ok(files.includes('README.md') && files.includes('references/canonical-capability-surface.md'));
+  for (const file of files) {
+    const lines = (await read(file)).split(/\r?\n/);
+    lines.forEach((line, index) => {
+      const hit = line.match(TOOL_COUNT);
+      assert.equal(hit, null, file + ':' + (index + 1) + ' states a tool count ("' + (hit && hit[0]) + '"); point readers to qortara_capabilities instead');
+    });
+  }
 });
 
 test('public README gives exact installation, authentication, update and platform boundaries', async () => {

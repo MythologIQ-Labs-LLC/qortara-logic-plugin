@@ -8,7 +8,7 @@ Five skills: Orient, Govern, Deliver, Assure and Improve. Each is a set of instr
 
 ## Hosted tools
 
-The 12 evaluators below are the **historical hosted baseline**, not a maximum. The backend may add tools such as qortara_repository_prepare and canonical workflow resources without adding any plugin-facing skills. Verify actual deployment with authenticated qortara_capabilities; sources may be ahead of Cloudflare. Most evaluators act on caller-supplied data, while initialization and workflow resource tools can return canonical **server-owned templates**. None receives GitHub write authority.
+The evaluators below are the **original hosted baseline**, kept for reference. They are not the full or current list, and this document deliberately states no tool count: the live service has grown beyond this table. The only authoritative list and count is what authenticated `qortara_capabilities` returns in your session. The backend may add tools such as qortara_repository_prepare and canonical workflow resources without adding any plugin-facing skills. Verify actual deployment with authenticated qortara_capabilities; sources may be ahead of Cloudflare. Most evaluators act on caller-supplied data, while initialization and workflow resource tools can return canonical **server-owned templates**. None receives GitHub write authority.
 
 | Tool | What it does |
 |---|---|
