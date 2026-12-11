@@ -131,3 +131,31 @@ test('antigravity/agents defines all 6 governance and orchestration roles', asyn
     assert.match(content, /\nsubagent:\s*true\b/);
   }
 });
+
+// The hosted backend grows independently of this repository, so any tool count
+// written into shipped Antigravity Markdown goes stale. Only live
+// qortara_capabilities may report the current count.
+const NUMBER_WORDS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty';
+const TOOL_COUNT = new RegExp('\\b(?:\\d+|' + NUMBER_WORDS + ')(?:[- ](?:' + NUMBER_WORDS + '))?[- ](?:[a-z-]+ ){0,3}(?:tools|evaluators)\\b', 'i');
+
+async function agyMarkdown(dir = '') {
+  const out = [];
+  for (const entry of await readdir(path.join(agyRoot, dir), { withFileTypes: true })) {
+    const relative = dir ? dir + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) out.push(...await agyMarkdown(relative));
+    else if (entry.name.endsWith('.md')) out.push(relative);
+  }
+  return out;
+}
+
+test('shipped Antigravity documentation never hard-codes the hosted tool count', async () => {
+  const files = await agyMarkdown();
+  assert.ok(files.includes('references/canonical-capability-surface.md'));
+  for (const file of files) {
+    const lines = (await readAgy(file)).split(/\r?\n/);
+    lines.forEach((line, index) => {
+      const hit = line.match(TOOL_COUNT);
+      assert.equal(hit, null, 'antigravity/' + file + ':' + (index + 1) + ' states a tool count ("' + (hit && hit[0]) + '"); point readers to qortara_capabilities instead');
+    });
+  }
+});
