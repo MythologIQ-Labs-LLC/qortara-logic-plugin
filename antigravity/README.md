@@ -2,7 +2,7 @@
 
 Native Google Antigravity plugin distribution for **Qortara Logic** by MythologIQ Labs, LLC.
 
-> **Status**: Pre-release alpha (`0.1.0-alpha.1`), developed under `#532` on the `antigravity/` lane of `MythologIQ-Labs-LLC/qortara-logic-plugin`. Licensed under `LicenseRef-Qortara-Logic-Plugin` (see root `LICENSE`).
+> **Status**: Pre-release alpha (`0.1.0-alpha.2`), developed under `#532` on the `antigravity/` lane of `MythologIQ-Labs-LLC/qortara-logic-plugin`. Licensed under `LicenseRef-Qortara-Logic-Plugin` (see root `LICENSE`).
 
 ## What Is Included
 - **Manifest (`plugin.json`)**: Native Antigravity plugin metadata and starter prompts.

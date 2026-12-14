@@ -18,6 +18,8 @@ const ALLOWED_PLUGIN_FIELDS = new Set([
   'author',
   'homepage',
   'repository',
+  'license',
+  'keywords',
   'disabled'
 ]);
 
