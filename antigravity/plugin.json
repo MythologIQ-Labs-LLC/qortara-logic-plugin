@@ -23,8 +23,5 @@
     "compliance",
     "mcp"
   ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/MythologIQ-Labs-LLC/qortara-logic-plugin"
-  }
+  "repository": "https://github.com/MythologIQ-Labs-LLC/qortara-logic-plugin"
 }

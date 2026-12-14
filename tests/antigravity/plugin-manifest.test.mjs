@@ -52,6 +52,10 @@ test('antigravity/plugin.json uses strict Antigravity manifest schema', async ()
   assert.equal(manifest.displayName, 'Qortara Logic');
   assert.match(manifest.version, /^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/);
   assert.ok(typeof manifest.description === 'string' && manifest.description.length > 20);
+  // Antigravity's v1 plugin schema types repository as a string URL; an object stops the plugin from loading.
+  assert.equal(typeof manifest.repository, 'string');
+  assert.ok(Array.isArray(manifest.keywords) && manifest.keywords.every(k => typeof k === 'string'));
+  assert.equal(typeof manifest.license, 'string');
   assert.equal(manifest.logo, 'assets/qortara-logic.png');
   await stat(path.join(agyRoot, manifest.logo));
 
