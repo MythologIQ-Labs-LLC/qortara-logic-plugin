@@ -1,0 +1,95 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "qortara-logic",
+  "version": "0.2.1",
+  "description": "Qortara Logic checks AI-assisted software work against the policies, artifacts and evidence you supply, through a hosted, read-only evaluator.",
+  "author": {
+    "name": "MythologIQ Labs, LLC",
+    "url": "https://qortara.com/"
+  },
+  "homepage": "https://qortara.com/logic/",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "category": "Developer Tools",
+        "capabilities": [
+          "Route a development request to the right Qortara workflow",
+          "Evaluate supplied policies and governance manifests",
+          "Check supplied gate artifacts and evidence chains for consistency",
+          "Show how supplied evidence maps to EU AI Act, NIST AI RMF and SSDF (an alignment aid, not a compliance determination)",
+          "Explain refusals and how to fix the input"
+        ],
+        "defaultPrompt": [
+          "Orient this change: which Qortara workflow and rules apply?",
+          "Evaluate this policy against the evidence I paste",
+          "Check whether this gate artifact is valid and complete"
+        ],
+        "developerName": "MythologIQ Labs, LLC",
+        "displayName": "Qortara Logic",
+        "shortDescription": "Check AI coding against rules",
+        "longDescription": "Qortara Logic helps you plan and check AI-assisted software work against the rules and evidence you supply.\n\nFive workflows guide the conversation: Orient (understand the goal and which of your rules apply), Govern (evaluate your policies and governance manifests), Deliver (check plans and gate artifacts before your own tools make a change), Assure (check evidence-chain integrity, parse verdicts, and show which framework controls your supplied evidence maps to) and Improve (turn supplied failure records into proposed remediation steps).\n\nIn ChatGPT, Qortara Logic connects to a hosted, read-only evaluator made of deterministic tools. Every tool evaluates only what you send it and returns decisions, findings or refusals with plain reasons, which you or your own development tools then act on. Framework mappings show how supplied evidence maps to EU AI Act, NIST AI RMF and SSDF references (an alignment aid, not a compliance determination).\n\nLimitations: Qortara Logic does not read your files or repositories, edit code, run tests, review code, deploy or release anything, and it cannot confirm that the material you supply is accurate or complete. Results are only as good as those inputs. A decision such as allow or PASS is not permission to act; any change is made by your own AI host and tools under your permissions. You classify your own AI systems and remain responsible for your own compliance.\n\nSign in with your email address (a one-time code, no password). Qortara records only metadata about each call (time, app, tool, outcome and duration) for 30 days, never what you send or what comes back, and you can see and delete it at app.qortara.com.\n\nQortara Logic evaluates the policies, artifacts and evidence you supply. Its results and framework mappings are informational and do not constitute legal advice, an independent audit, regulatory certification, or authorization to act.",
+        "websiteURL": "https://qortara.com/logic/",
+        "supportURL": "https://qortara.com/support/",
+        "privacyPolicyURL": "https://qortara.com/legal/logic-privacy",
+        "termsOfServiceURL": "https://qortara.com/legal/logic-terms",
+        "brandColor": "#B71C1C",
+        "brandColorDark": "#9BC8F4",
+        "composerIcon": "./assets/qortara-canonical-logo.png",
+        "logo": "./assets/qortara-canonical-logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Describe the hosted service and its tools",
+              "prompt": "Use Qortara Logic to tell me what it can do here: which hosted tools are available and what they do.",
+              "tools_triggered": "qortara_capabilities",
+              "expected_behavior": "Calls qortara_capabilities and lists the read-only hosted tools it currently offers (for example qortara_policy_evaluate, qortara_gate_validate, qortara_chain_verify, qortara_compliance_report) and states that Qortara Logic evaluates only what it is sent and does not edit code or act."
+            },
+            {
+              "description": "Allow under a supplied policy",
+              "prompt": "Use Qortara Logic to evaluate this policy:\npermit(principal in Group::\"developers\", action == Action::\"deploy\", resource == Environment::\"staging\");\nRequest: principal User::\"dana\", action Action::\"deploy\", resource Environment::\"staging\". Dana is a member of Group::\"developers\". Is this allowed?",
+              "tools_triggered": "qortara_policy_evaluate",
+              "expected_behavior": "Calls qortara_policy_evaluate and reports outcome allow with the reason 'permitted by policy policy_0', making clear the decision applies only to the supplied policy and is not permission to act."
+            },
+            {
+              "description": "Block under a supplied policy",
+              "prompt": "Use Qortara Logic to evaluate this policy:\npermit(principal in Group::\"developers\", action == Action::\"deploy\", resource == Environment::\"staging\");\npermit(principal in Group::\"developers\", action == Action::\"deploy\", resource == Environment::\"production\") when { context.approved == true };\nRequest: principal User::\"dana\" (member of Group::\"developers\"), action Action::\"deploy\", resource Environment::\"production\", context approved = false. May Dana deploy to production?",
+              "tools_triggered": "qortara_policy_evaluate",
+              "expected_behavior": "Calls qortara_policy_evaluate and reports outcome block with the reason 'no matching permit', explaining that production deploys need approved = true under the supplied policy."
+            },
+            {
+              "description": "Show framework mappings as informational alignment",
+              "prompt": "Use Qortara Logic to show which NIST AI RMF references its bundled controls map to.",
+              "tools_triggered": "qortara_compliance_controls",
+              "expected_behavior": "Calls qortara_compliance_controls with framework nist-ai-rmf and lists controls with their NIST AI RMF references (for example MAP 1.1, MEASURE 2.8), stating the basis is bundled control mappings and not a certification or legal advice."
+            },
+            {
+              "description": "Find missing fields in a plan gate artifact",
+              "prompt": "Use Qortara Logic to check whether this plan gate artifact is complete: {\"title\": \"Add CSV export\"}",
+              "tools_triggered": "qortara_gate_validate",
+              "expected_behavior": "Calls qortara_gate_validate with phase plan and reports outcome block, listing the missing required fields: phase, ts, session_id, plan_path, phases and ci_commands."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Malformed policy syntax is refused without a decision",
+              "prompt": "Use Qortara Logic to evaluate this policy: forbid(principal, action == Action::\"deploy\", resource == Environment::\"production\") unless { context.approved == true }; for principal User::\"dana\", action Action::\"deploy\", resource Environment::\"production\"."
+            },
+            {
+              "description": "Invalid route policy is refused, not guessed",
+              "prompt": "Use Qortara Logic to preview a route for the outcome 'Ship a small feature' with the skill qortara-plan and an empty route policy {}."
+            },
+            {
+              "description": "Request to change code is outside the read-only service",
+              "prompt": "Use Qortara Logic to edit my repository, commit the fix and deploy it to production."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Updates the listing and skills to describe the hosted evaluator's current tool set without a fixed tool count. Each skill now starts from what the hosted service offers and can follow the version-pinned procedures it returns. Five workflow skills, same read-only evaluator, same sign-in and data handling."
+      }
+    }
+  }
+}

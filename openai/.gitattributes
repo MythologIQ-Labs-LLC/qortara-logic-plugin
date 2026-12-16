@@ -1,0 +1,4 @@
+# The submission ZIP digest is computed over these exact bytes; keep text LF on every OS (including
+# Windows autocrlf checkouts) and the approved logo byte for byte.
+* text eol=lf
+*.png binary

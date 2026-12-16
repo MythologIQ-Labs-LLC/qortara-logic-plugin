@@ -112,6 +112,35 @@ const ANTIGRAVITY = new Set([
   "tests/antigravity/orchestration-conformance.test.mjs",
   "tests/antigravity/plugin-manifest.test.mjs"
 ]);
+// Reviewed optional sibling inventory: the public OpenAI (ChatGPT + Codex) submission lane, moved from
+// qortara-logic plugin/chatgpt/public at 2679ff8c (25 files). Presence is structural only, not submission approval.
+const OPENAI = new Set([
+  ".github/workflows/openai-plugin.yml",
+  "openai/.gitattributes",
+  "openai/.gitignore",
+  "openai/LICENSE",
+  "openai/README.md",
+  "openai/assets/qortara-canonical-logo.png",
+  "openai/mcp.json",
+  "openai/plugin.json",
+  "openai/references/branding.md",
+  "openai/references/canonical-capability-surface.md",
+  "openai/references/evaluator-applicability.md",
+  "openai/references/evaluator-audit-verdict.md",
+  "openai/references/evaluator-compliance.md",
+  "openai/references/evaluator-evidence-integrity.md",
+  "openai/references/evaluator-policy.md",
+  "openai/references/evaluator-remediation.md",
+  "openai/references/host-repository-bridge.md",
+  "openai/references/unified-system.md",
+  "openai/scripts/build-submission.mjs",
+  "openai/skills/qortara-assure/SKILL.md",
+  "openai/skills/qortara-deliver/SKILL.md",
+  "openai/skills/qortara-govern/SKILL.md",
+  "openai/skills/qortara-improve/SKILL.md",
+  "openai/skills/qortara-orient/SKILL.md",
+  "tests/openai/build-submission.test.mjs"
+]);
 const SHA = /^[a-f0-9]{40}$/;
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_TOTAL = 8 * 1024 * 1024;
@@ -122,7 +151,7 @@ export function inspectEntries(entries) {
   const seen=new Set();
   let total=0;
   for(const entry of entries){
-    requireThat(EXPECTED.has(entry.path)||ANTIGRAVITY.has(entry.path),'unexpected-package-path');
+    requireThat(EXPECTED.has(entry.path)||ANTIGRAVITY.has(entry.path)||OPENAI.has(entry.path),'unexpected-package-path');
     requireThat(!seen.has(entry.path),'duplicate-package-path');
     seen.add(entry.path);
     requireThat(entry.mode==='100644' && entry.type==='blob' && SHA.test(entry.sha),'nonregular-package-entry');
@@ -137,6 +166,8 @@ export function inspectEntries(entries) {
     antigravitySeen.size === 0 || sameSet(antigravitySeen, ANTIGRAVITY),
     'incomplete-antigravity-inventory'
   );
+  const openaiSeen = new Set([...seen].filter(p => OPENAI.has(p)));
+  requireThat(openaiSeen.size === 0 || sameSet(openaiSeen, OPENAI), 'incomplete-openai-inventory');
   return total;
 }
 
