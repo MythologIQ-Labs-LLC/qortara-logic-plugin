@@ -12,7 +12,7 @@ test('exact committed source inventory is deterministic and does not claim admis
   assert.deepEqual(a,b);
   assert.equal(a.commit,rev);
   assert.equal(a.status,'source-inventory-passed');
-  assert.ok([58,101].includes(a.files.length));
+  assert.ok([58,83,101,126].includes(a.files.length));
   assert.equal(a.components.hook_registrations,10);
   assert.equal(a.components.mcp_servers,1);
   assert.equal(a.native_host_qualified,false);
@@ -124,7 +124,7 @@ const siblingPaths = [
 test('Claude and complete Antigravity inventories coexist without waiving required paths',()=>{
   const entries=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
   const allSiblingPaths=[...siblingPaths,'antigravity/scripts/qortara-native-pilot-hook.mjs','tests/antigravity/native-pilot-hook.test.mjs'];
-  const base=entries.filter(f=>!allSiblingPaths.includes(f.path));
+  const base=entries.filter(f=>!allSiblingPaths.includes(f.path)&&!openaiPaths.includes(f.path));
   const sibling=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
   const combined=[...base,...sibling];
   assert.equal(base.length,58);
@@ -141,4 +141,50 @@ test('Claude and complete Antigravity inventories coexist without waiving requir
   assert.throws(()=>inspectEntries([...combined,sibling[0]]),/duplicate-package-path/);
   assert.throws(()=>inspectEntries([...base,...sibling.map((f,i)=>i?f:{...f,mode:'120000'})]),/nonregular-package-entry/);
   assert.throws(()=>inspectEntries(combined.map(f=>({...f,size:1024*1024}))),/package-total-size/);
+});
+
+// The complete OpenAI submission lane may coexist with Claude and Antigravity; a partial lane may not.
+const openaiPaths = [
+  ".github/workflows/openai-plugin.yml",
+  "openai/.gitattributes",
+  "openai/.gitignore",
+  "openai/LICENSE",
+  "openai/README.md",
+  "openai/assets/qortara-canonical-logo.png",
+  "openai/mcp.json",
+  "openai/plugin.json",
+  "openai/references/branding.md",
+  "openai/references/canonical-capability-surface.md",
+  "openai/references/evaluator-applicability.md",
+  "openai/references/evaluator-audit-verdict.md",
+  "openai/references/evaluator-compliance.md",
+  "openai/references/evaluator-evidence-integrity.md",
+  "openai/references/evaluator-policy.md",
+  "openai/references/evaluator-remediation.md",
+  "openai/references/host-repository-bridge.md",
+  "openai/references/unified-system.md",
+  "openai/scripts/build-submission.mjs",
+  "openai/skills/qortara-assure/SKILL.md",
+  "openai/skills/qortara-deliver/SKILL.md",
+  "openai/skills/qortara-govern/SKILL.md",
+  "openai/skills/qortara-improve/SKILL.md",
+  "openai/skills/qortara-orient/SKILL.md",
+  "tests/openai/build-submission.test.mjs"
+];
+test('Claude, Antigravity and complete OpenAI inventories coexist without waiving required paths',()=>{
+  const entries=audit(rev).files.map(f=>({path:f.path,size:f.bytes,sha:f.git_blob,mode:'100644',type:'blob'}));
+  const base=entries.filter(f=>!siblingPaths.includes(f.path)&&!openaiPaths.includes(f.path));
+  const agy=siblingPaths.map(path=>({path,size:1,sha:'a'.repeat(40),mode:'100644',type:'blob'}));
+  const openai=openaiPaths.map(path=>({path,size:1,sha:'b'.repeat(40),mode:'100644',type:'blob'}));
+  assert.equal(base.length,58);
+  assert.equal(openai.length,25);
+  assert.doesNotThrow(()=>inspectEntries([...base,...openai]));
+  assert.doesNotThrow(()=>inspectEntries([...base,...agy,...openai]));
+  const all=[...base,...agy,...openai];
+  for(const f of base) assert.throws(()=>inspectEntries(all.filter(e=>e.path!==f.path)),/missing-package-path/);
+  for(const f of openai) assert.throws(()=>inspectEntries(all.filter(e=>e.path!==f.path)),/incomplete-openai-inventory/);
+  for(const path of ['openai/dist/qortara-logic-public-0.2.1.zip','openai/.app.json','openai/private_demo/README.md','openai/release.json','tests/openai/extra.test.mjs'])
+    assert.throws(()=>inspectEntries([...all,{...openai[0],path}]),/unexpected-package-path/);
+  assert.throws(()=>inspectEntries([...all,openai[0]]),/duplicate-package-path/);
+  assert.throws(()=>inspectEntries([...base,...openai.map((f,i)=>i?f:{...f,mode:'100755'})]),/nonregular-package-entry/);
 });

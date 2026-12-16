@@ -1,0 +1,36 @@
+name: OpenAI plugin qualification
+
+on:
+  pull_request:
+    paths:
+      - 'openai/**'
+      - 'tests/openai/**'
+      - '.github/workflows/openai-plugin.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'openai/**'
+      - 'tests/openai/**'
+      - '.github/workflows/openai-plugin.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  openai-qualification:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Run OpenAI submission builder refusal and reproducibility tests (builds locally, uploads nothing)
+        run: node --test tests/openai/*.test.mjs
+      - name: Verify existing Claude/root plugin contract remains intact
+        run: node --test tools/plugin-contract.test.mjs
