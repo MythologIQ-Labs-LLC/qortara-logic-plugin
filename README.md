@@ -47,6 +47,14 @@ claude plugin marketplace add MythologIQ-Labs-LLC/qortara-logic-plugin
 claude plugin install qortara-logic@qortara-logic-plugin
 ```
 
+**Turning on an optional check while installing:** the four optional checks are off unless you choose a value. From a system terminal, for example:
+
+```bash
+claude plugin install qortara-logic@qortara-logic-plugin --config write_review=confirm
+```
+
+Check the reply for **`--config not applied`**. Claude Code still installs the plugin and reports success when it rejects an option, and one rejected option discards every `--config` value in that command. If you see that message, none of the options you just gave were saved: correct the value and run the command again, or choose it with `/plugin configure qortara-logic@qortara-logic-plugin` in a session. In a script, don't rely on the exit code; add `--json` and require `"configApplied": true`.
+
 The marketplace name is **`qortara-logic-plugin`** and the plugin name is **`qortara-logic`**. Do not confuse this public hosted-only plugin with the separate native-engine development repository.
 
 ### Connect and verify
@@ -142,6 +150,7 @@ These are **five canonical workflow skills** across the host editions. Claude Co
 | Skills visible, MCP call fails | Use `/mcp`, complete OAuth, check host permissions and account limits, then retry `qortara_capabilities` |
 | MCP tools visible, skills absent | MCP-only connections do not import skill files; install the supported host plugin or portable skills separately |
 | A workflow/tool is missing | Check the **deployed** `qortara_capabilities` response; a source PR may not have shipped to Cloudflare |
+| An optional check is not running | Ask Claude which Qortara optional checks are in effect; it is told at session start. Set the value with `/plugin configure qortara-logic@qortara-logic-plugin`, then start a new session |
 | Repository operation refused | Check the host's actual repository permissions, accepted governance, revision-bound evidence and requested approval; never bypass a refusal |
 
 **Support:** [qortara.com/support](https://www.qortara.com/support/) · [Security reporting](SECURITY.md) · [Plugin license](LICENSE)

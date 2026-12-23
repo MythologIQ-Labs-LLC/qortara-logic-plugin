@@ -183,20 +183,21 @@ const expectedHooks={
   Stop:[entry(null,hook('completion-review.mjs','Stop'))],
   PreCompact:[entry('manual|auto',hook('compaction-context.mjs'))]
 };
+const OPTIONS={write_review:['off','advisory','confirm'],execution_evidence:['off','on'],completion_review:['off','on'],compaction_continuity:['off','on']};
 export function inspectConfig(read) {
   const m=JSON.parse(read('.claude-plugin/plugin.json'));
   const market=JSON.parse(read('.claude-plugin/marketplace.json'));
   const mcp=JSON.parse(read('.mcp.json'));
   const hooks=JSON.parse(read('hooks/hooks.json'));
-  const fields=['name','displayName','version','description','author','homepage','license','keywords','icon','engines','userConfig','privacyPolicyUrl'];
+  const fields=['name','displayName','version','description','author','homepage','license','keywords','icon','engines','network','userConfig','privacyPolicyUrl'];
   requireThat(same(Object.keys(m).sort(),fields.sort()),'unexpected-manifest-fields');
   requireThat(m.name==='qortara-logic'&&/^0\.3\.0(?:-alpha\.[1-9][0-9]*)?$/.test(m.version),'plugin-identity-version');
   requireThat(m.author?.name==='MythologIQ Labs, LLC'&&m.homepage==='https://qortara.com/logic/'&&m.license==='LicenseRef-Qortara-Logic-Plugin','publisher-identity');
   requireThat(m.icon==='./assets/qortara-logic.png'&&m.privacyPolicyUrl==='https://qortara.com/legal/logic-privacy','listing-links');
   requireThat(same(m.engines,{'claude-code':'>=2.1.323'}),'host-support-floor');
-  const settings={write_review:['off','advisory','confirm'],execution_evidence:['off','on'],completion_review:['off','on'],compaction_continuity:['off','on']};
-  requireThat(same(Object.keys(m.userConfig??{}).sort(),Object.keys(settings).sort()),'unexpected-options');
-  for(const [key,options] of Object.entries(settings)){
+  requireThat(same(m.network,{hosts:['api.qortara.com','auth.qortara.com']}),'network-hosts');
+  requireThat(same(Object.keys(m.userConfig??{}).sort(),Object.keys(OPTIONS).sort()),'unexpected-options');
+  for(const [key,options] of Object.entries(OPTIONS)){
     const v=m.userConfig[key];
     requireThat(v.type==='string'&&v.default==='off'&&same(v.options,options),'unsafe-option-default');
   }
@@ -206,6 +207,19 @@ export function inspectConfig(read) {
   requireThat(same(mcp,{mcpServers:{'qortara-logic':{type:'http',url:'https://api.qortara.com/mcp'}}}),'mcp-contract');
   requireThat(same(hooks,{hooks:expectedHooks}),'hook-contract');
   return {version:m.version,skills:5,agents:3,commands:2,hook_events:8,hook_registrations:10,mcp_servers:1};
+}
+// Claude Code exits 0 with outcome "ok" even when it rejects --config, and one bad option discards all of them.
+// Compare what was requested with the host's own result line and the settings it saved.
+export function inspectInstalledOptions(result, settings, requested) {
+  const id='qortara-logic@qortara-logic-plugin';
+  const wanted=Object.entries(requested??{});
+  requireThat(wanted.length>0,'requested-options-required');
+  for(const [key,value] of wanted) requireThat(Object.hasOwn(OPTIONS,key)&&OPTIONS[key].includes(value),'unknown-option-or-value');
+  requireThat(result?.command==='install'&&result.outcome==='ok'&&result.pluginId===id,'install-not-confirmed');
+  requireThat(result.configApplied===true,'install-options-not-applied');
+  const saved=settings?.pluginConfigs?.[id]?.options;
+  for(const [key,value] of wanted) requireThat(saved?.[key]===value,'saved-option-mismatch');
+  return {schema:'qortara.claude.install-options/v1',status:'requested-options-saved',options:Object.fromEntries(wanted),native_host_qualified:false};
 }
 function git(args,maxBuffer=MAX_FILE+65536) {
   const result=spawnSync('git',['--no-replace-objects',...args],{maxBuffer,timeout:15000,windowsHide:true});
@@ -248,16 +262,23 @@ export function reconcile(revision, receipts) {
   }
   return {...expected,status:'source-inventory-reconciled',receipt_count:2};
 }
-function readReceipt(file) {
+function readJson(file) {
   const info=statSync(file);
   requireThat(info.isFile()&&info.size<=256*1024,'invalid-receipt-file');
   return JSON.parse(readFileSync(file,'utf8'));
 }
+function parseRequested(pairs) {
+  const rows=pairs.map(pair=>{const at=pair.indexOf('=');requireThat(at>0,'option-must-be-key-value');return [pair.slice(0,at),pair.slice(at+1)];});
+  requireThat(new Set(rows.map(([key])=>key)).size===rows.length,'duplicate-option');
+  return Object.fromEntries(rows);
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{
     const args=process.argv.slice(2);
-    const result=args[0]==='--reconcile' && args.length===4
-      ? reconcile(args[1],args.slice(2).map(readReceipt))
+    const result=args[0]==='--install-options'
+      ? (requireThat(args.length>=4,'install-result-settings-and-options-required'),inspectInstalledOptions(readJson(args[1]),readJson(args[2]),parseRequested(args.slice(3))))
+      : args[0]==='--reconcile' && args.length===4
+      ? reconcile(args[1],args.slice(2).map(readJson))
       : (requireThat(args.length===1,'full-commit-required'),audit(args[0]));
     console.log(JSON.stringify(result,null,2));
   }

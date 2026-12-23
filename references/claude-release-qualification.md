@@ -14,10 +14,21 @@ The offline audit inventories the exact committed tree, checks reviewed paths an
 
 CI checks out the exact PR head (or push commit), not the temporary merge ref. Each platform produces a source receipt; a separate job recomputes the inventory from the same Git commit and compares both complete receipts. Matching receipts are not independent approval or integration evidence. Requalify the final integrated commit/tree after admission; a PR-head receipt does not automatically cover a different merge commit. The auditor verifies Git blob identity as well as SHA-256. The CI receipt is not a signature.
 
+## Install option check
+
+Claude Code exits 0 with `"outcome":"ok"` when it rejects `--config`, and one bad option discards all of them. A rejected change also leaves any earlier saved value in place. Treat an install as configured only when its result line says `"configApplied":true` and the saved settings hold the requested values. In a disposable `CLAUDE_CONFIG_DIR`:
+
+```sh
+claude plugin install qortara-logic@qortara-logic-plugin --json --config write_review=confirm > /path/outside/repository/install.json
+node tools/release-audit.mjs --install-options /path/outside/repository/install.json "$CLAUDE_CONFIG_DIR/settings.json" write_review=confirm
+```
+
+The check exits nonzero when an option was not applied, was not saved, or is not one this plugin declares. It reads only the two files, does not install anything, and does not show that a hook ran.
+
 ## Admission sequence
 
 1. Record exact candidate commit/tree, complete CI job receipts, actual installed host version and platform, and independently reviewed changes.
-2. Run Claude Code manifest and plugin validation on the exact checkout. Record CLI result, native discovery and upgrade/uninstall behavior. Verify first install without saved options, configured modes, denied and approved actions, compaction, worktree isolation, TaskCompleted, and supported authentication. Preserve predecessor results separately.
+2. Run Claude Code manifest and plugin validation on the exact checkout. Record CLI result, native discovery and upgrade/uninstall behavior. Verify first install without saved options, configured modes with the install option check, denied and approved actions, compaction, worktree isolation, TaskCompleted, and supported authentication. Preserve predecessor results separately.
 3. Review each published component and its data/permission boundaries: local scripts and optional settings, explicit hosted tools, no automatic hosted hook evaluation, no independent approval guarantee. Qualify Claude Code-specific behavior; if a listing targets chat or Cowork, qualify the supported subset separately. Use applicable behavioral evaluations with synthetic data and approved usage budget.
 4. In the authenticated Anthropic directory portal, validate the public repository at the candidate ref where supported, verify the resolved commit and selected plugin root, and record security-scan and review outcomes. If the portal resolves another revision, do not attest that it reviewed the intended candidate. Review company publisher identity, connector association, listing text, privacy/support, and license. Do not submit or publish until authorized.
 5. Reconcile any packaging delta against the independently qualified host candidate. Confirm no unintended ChatGPT source/package changes and no backend deployment. For shared interface changes only, require separate connected-host compatibility receipts. Publish only the admitted artifact under its independently approved version.

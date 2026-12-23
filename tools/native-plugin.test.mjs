@@ -50,8 +50,12 @@ test('optional write review is scoped, never grants permission and does not refl
   assert.ok(confirm.permissionDecisionReason);
   assert.equal(confirm.updatedInput,undefined);
   assert.deepEqual(run('confirm',JSON.stringify({tool_input:{file_path:'SECRET_CANARY',content:'PRIVATE_CANARY'}})),run('confirm'));
-  assert.deepEqual(Object.keys(run('invalid')),['systemMessage']);
-  assert.doesNotMatch(JSON.stringify(run('invalid')),/invalid.*invalid/);
+  for(const mode of ['Confirm','advisori','VALUE_CANARY']){
+    const unrecognized=run(mode);
+    assert.equal(unrecognized.hookSpecificOutput.permissionDecision,'ask');
+    assert.match(unrecognized.systemMessage,/not a recognized value/);
+    assert.doesNotMatch(JSON.stringify(unrecognized),/CANARY|advisori/);
+  }
 });
 
 test('optional execution evidence is bounded and discloses only allowlisted host observations', async () => {
@@ -159,7 +163,8 @@ test('compaction continuity is opt-in, fixed, non-blocking and does not reflect 
   assert.equal(run(pre,[],'on',JSON.stringify({custom_instructions:'SECRET_CANARY',transcript_path:'PRIVATE_CANARY'})),on);
   const context=(args,mode,input)=>JSON.parse(run(post,args,mode,input)).hookSpecificOutput.additionalContext;
   assert.equal(context(['compact'],undefined),context([],undefined));
-  assert.equal(context([],'on'),context([],undefined));
+  // Outside compaction the setting changes only its own entry in the list of optional checks.
+  assert.equal(context([],'on').replace('compaction continuity on.','compaction continuity off (not set).'),context([],undefined));
   const resumed=context(['compact'],'on',JSON.stringify({compact_summary:'SECRET_CANARY'}));
   assert.match(resumed,/verify actual HEAD/);
   assert.match(resumed,/do not redispatch uncertain work/);
@@ -191,4 +196,21 @@ test('native pilot is dormant by default and refusal-only when armed',async()=>{
  }
  const cfg=JSON.parse(await read('hooks/hooks.json'));
  assert.deepEqual(cfg.hooks.PreToolUse[1],{matcher:'*',hooks:[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/native-pilot.mjs'],timeout:15}]});
+});
+
+test('session start shows which optional checks are in effect, including ones the host did not save',()=>{
+  const script=fileURLToPath(new URL('../hooks/session-context.mjs',import.meta.url));
+  const keys=['WRITE_REVIEW','EXECUTION_EVIDENCE','COMPLETION_REVIEW','COMPACTION_CONTINUITY'];
+  const clean=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.toUpperCase().startsWith('CLAUDE_PLUGIN_OPTION_')));
+  const run=options=>JSON.parse(execFileSync(process.execPath,[script],{env:{...clean,...Object.fromEntries(Object.entries(options).map(([k,v])=>['CLAUDE_PLUGIN_OPTION_'+k,v]))},input:'',encoding:'utf8',timeout:4000}));
+  const unset=run({});
+  assert.deepEqual(Object.keys(unset),['hookSpecificOutput']);
+  assert.match(unset.hookSpecificOutput.additionalContext,/file change review off \(not set\); execution evidence off \(not set\); completion review off \(not set\); compaction continuity off \(not set\)\./);
+  assert.match(unset.hookSpecificOutput.additionalContext,/without saving an option/);
+  const set=run({WRITE_REVIEW:'confirm',EXECUTION_EVIDENCE:'on',COMPLETION_REVIEW:'off'});
+  assert.equal(set.systemMessage,undefined);
+  assert.match(set.hookSpecificOutput.additionalContext,/file change review confirm; execution evidence on; completion review off; compaction continuity off \(not set\)\./);
+  const bad=run(Object.fromEntries(keys.map(k=>[k,'VALUE_CANARY'])));
+  assert.match(bad.systemMessage,/file change review setting not recognized \(each native file change needs confirmation\); execution evidence setting not recognized \(off\); completion review setting not recognized \(off\); compaction continuity setting not recognized \(off\)/);
+  assert.doesNotMatch(JSON.stringify(bad),/CANARY/);
 });

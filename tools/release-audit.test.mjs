@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { audit, inspectEntries, inspectConfig, reconcile } from './release-audit.mjs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { audit, inspectEntries, inspectConfig, inspectInstalledOptions, reconcile } from './release-audit.mjs';
 
 const rev=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -39,6 +43,8 @@ test('native manifest, hook and MCP changes need an explicit release review',()=
   assert.throws(()=>inspectConfig(mutate('hooks/hooks.json',o=>o.hooks.Stop[0].hooks[0].command='bash')),/hook-contract/);
   assert.throws(()=>inspectConfig(mutate('hooks/hooks.json',o=>o.hooks.Stop[0].hooks[0].args.push('SECRET_CANARY'))),/hook-contract/);
   assert.throws(()=>inspectConfig(mutate('.claude-plugin/plugin.json',o=>o.userConfig.write_review.default='confirm')),/unsafe-option-default/);
+  for(const hosts of [[],['api.qortara.com'],['api.qortara.com','auth.qortara.com','example.invalid']])
+    assert.throws(()=>inspectConfig(mutate('.claude-plugin/plugin.json',o=>o.network.hosts=hosts)),/network-hosts/);
   assert.throws(()=>inspectConfig(mutate('.claude-plugin/plugin.json',o=>o.mcpServers={})),/unexpected-manifest-fields/);
   assert.throws(()=>inspectConfig(mutate('.claude-plugin/marketplace.json',o=>o.plugins[0].source.repo='different/repo')),/marketplace-source/);
 });
@@ -187,4 +193,45 @@ test('Claude, Antigravity and complete OpenAI inventories coexist without waivin
     assert.throws(()=>inspectEntries([...all,{...openai[0],path}]),/unexpected-package-path/);
   assert.throws(()=>inspectEntries([...all,openai[0]]),/duplicate-package-path/);
   assert.throws(()=>inspectEntries([...base,...openai.map((f,i)=>i?f:{...f,mode:'100755'})]),/nonregular-package-entry/);
+});
+
+// Result lines as Claude Code 2.1.357 prints them. A rejected --config still exits 0 with outcome "ok".
+const pluginId='qortara-logic@qortara-logic-plugin';
+const installed={command:'install',outcome:'ok',plugin:pluginId,pluginId,scope:'user',message:'Configuration saved.',configApplied:true,unsetOptionCount:3};
+const rejected={command:'install',outcome:'ok',plugin:pluginId,pluginId,scope:'user',message:'Installed, but --config not applied: --config validation failed: File change review must be one of: off, advisory, confirm',configApplied:false};
+const saved=options=>({pluginConfigs:{[pluginId]:{options}}});
+test('an install that did not save the requested options is a failure even when the host reports success',()=>{
+  const ok=inspectInstalledOptions(installed,saved({write_review:'confirm'}),{write_review:'confirm'});
+  assert.equal(ok.status,'requested-options-saved');
+  assert.deepEqual(ok.options,{write_review:'confirm'});
+  assert.equal(ok.native_host_qualified,false);
+  assert.throws(()=>inspectInstalledOptions(rejected,{pluginConfigs:{}},{write_review:'confirm'}),/install-options-not-applied/);
+  // A rejected change keeps the earlier saved value, so matching settings alone prove nothing.
+  assert.throws(()=>inspectInstalledOptions(rejected,saved({write_review:'confirm'}),{write_review:'confirm'}),/install-options-not-applied/);
+  const {configApplied,...silent}=installed;
+  assert.throws(()=>inspectInstalledOptions(silent,saved({write_review:'confirm'}),{write_review:'confirm'}),/install-options-not-applied/);
+  assert.throws(()=>inspectInstalledOptions(installed,saved({write_review:'off'}),{write_review:'confirm'}),/saved-option-mismatch/);
+  assert.throws(()=>inspectInstalledOptions(installed,{},{write_review:'confirm'}),/saved-option-mismatch/);
+  assert.throws(()=>inspectInstalledOptions({...installed,outcome:'error'},saved({write_review:'confirm'}),{write_review:'confirm'}),/install-not-confirmed/);
+  assert.throws(()=>inspectInstalledOptions({...installed,pluginId:'other@market'},saved({write_review:'confirm'}),{write_review:'confirm'}),/install-not-confirmed/);
+  for(const bad of [{write_review:'Confirm'},{write_reviw:'confirm'},{toString:'on'}])
+    assert.throws(()=>inspectInstalledOptions(installed,saved(bad),bad),/unknown-option-or-value/);
+  assert.throws(()=>inspectInstalledOptions(installed,saved({}),{}),/requested-options-required/);
+});
+test('install option check exits nonzero from the command line when an option was not saved',()=>{
+  const dir=mkdtempSync(path.join(tmpdir(),'qortara-install-options-'));
+  try{
+    const write=(name,value)=>{const file=path.join(dir,name);writeFileSync(file,JSON.stringify(value));return file;};
+    const script=fileURLToPath(new URL('./release-audit.mjs',import.meta.url));
+    const run=(...args)=>spawnSync(process.execPath,[script,'--install-options',...args],{encoding:'utf8',timeout:10000});
+    const good=write('installed.json',installed),bad=write('rejected.json',rejected);
+    const settings=write('settings.json',saved({write_review:'confirm'}));
+    assert.equal(run(good,settings,'write_review=confirm').status,0);
+    const failed=run(bad,settings,'write_review=confirm');
+    assert.equal(failed.status,2);
+    assert.match(failed.stderr,/install-options-not-applied/);
+    assert.equal(run(good,settings).status,2);
+    assert.match(run(good,settings,'write_review').stderr,/option-must-be-key-value/);
+    assert.match(run(good,settings,'write_review=off','write_review=confirm').stderr,/duplicate-option/);
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });

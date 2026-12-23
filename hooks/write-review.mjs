@@ -8,8 +8,10 @@ if (mode === 'advisory' || mode === 'confirm') {
     output.permissionDecisionReason = 'Qortara file-change review is enabled. Confirm this action is within the authorized scope.';
   }
   console.log(JSON.stringify({hookSpecificOutput:output}));
-} else if (mode === 'off' || mode === undefined || mode === '') {
+} else if (mode === 'off' || mode === '') {
   console.log('{}');
 } else {
-  console.log(JSON.stringify({systemMessage:'Qortara file-change review configuration is invalid; review is not active.'}));
+  // Someone chose a value, so an unrecognized one asks rather than silently leaving review off.
+  const reason='The Qortara file-change review setting is not a recognized value, so confirmation is requested. Choose off, advisory or confirm with /plugin configure qortara-logic@qortara-logic-plugin.';
+  console.log(JSON.stringify({systemMessage:reason,hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'ask',permissionDecisionReason:reason}}));
 }
