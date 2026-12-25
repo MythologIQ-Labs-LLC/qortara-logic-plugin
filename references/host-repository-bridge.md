@@ -19,6 +19,17 @@ These are **locally installed skill instructions**. Refresh them when orchestrat
 - After a restart, gather current inputs again. An earlier result or approval does not carry over.
 - Typical order: **Orient checks repository governance first** and routes to INITIALIZE, REPAIR / MAINTAIN, MAINTAIN or BLOCKED; then Govern → Deliver → Assure → Improve. An MCP connection is not governance initialization.
 
+## Hosted call budget
+
+Each hosted tool call that is accepted uses one call of the person's allowance, `qortara_capabilities` included. Hooks make no hosted calls. Spend calls on decisions, not on repetition:
+
+- Call `qortara_capabilities` once in a session and reuse its answer in every workflow. Call it again only after a reconnect, or when a tool or digest is refused as unknown or stale.
+- Evaluate at a real decision point, with inputs whose source you can name. Do not evaluate the same thing again while the policy, request, evidence, revision, authority and any time limit are all unchanged: use the decision you have and say so. Never carry a decision over to another person, account or changed input.
+- When a call is refused for its input, repair the defect it names and try once more. If it is refused again, stop and report the message. A `block` is a decision, not an error: do not reword the request to get an `allow`.
+- When a refusal says `capacity`, nothing was decided. After `daily-quota` or `platform-budget`, stop hosted calls, report NOT_EVALUATED for what is left and give the reset time. After `concurrency` or `rate-limit`, wait `retryAfterSeconds`, then send one call at a time.
+- Expect up to 10 calls for one workflow and up to 40 for a whole task. Before going past either, tell the person how many calls were made and what the rest are for, and ask. This is a point to ask, not a reason to skip a required check: a check that was not made is reported as NOT_EVALUATED.
+- When the free calls are used up, an account that has included or prepaid units uses those next, with no question from the service. If the person asked for free use only, stop when their free calls run out. Never buy capacity or suggest it as a way past a refusal.
+
 ## Orient repository governance initialization and maintenance
 
 This is a workflow within **qortara-orient**, not an extra public skill. The hosted MCP never reads or writes repository files; **ChatGPT/Claude/Codex or another independently authorized host does that work**, including exact revision readback. The native Qortara initializer already exists and is preferred when the host has a trusted installed CLI.
