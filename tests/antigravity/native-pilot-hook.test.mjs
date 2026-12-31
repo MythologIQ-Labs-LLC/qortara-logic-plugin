@@ -7,8 +7,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { evaluateNativePilotHook } from '../../antigravity/scripts/qortara-native-pilot-hook.mjs';
 
-const PYTHON = 'C:\\dev\\mythologiq\\qortara\\wt-rc1-253\\.venv\\Scripts\\python.exe';
-const SRC = 'C:\\dev\\mythologiq\\qortara\\wt-559-multi-host\\src';
+// The last test runs only against a local engine that the operator names in these two variables.
+const PYTHON = process.env.QORTARA_TEST_PILOT_PYTHON || 'C:\\pilot\\python.exe';
+const SRC = process.env.QORTARA_TEST_PILOT_SRC || 'C:\\pilot\\src';
 
 test('unarmed native pilot hook is a no-op', () => {
   const out = evaluateNativePilotHook(
@@ -57,7 +58,7 @@ test('armed native pilot hook fails closed when config or payload is invalid', (
 
 test('armed native pilot hook delegates to Python qortara_logic_plugin.hook cleanly', (t) => {
   if (!fs.existsSync(PYTHON) || !fs.existsSync(SRC)) {
-    t.skip('local qortara-logic multi-host worktree or venv unavailable');
+    t.skip('set QORTARA_TEST_PILOT_PYTHON and QORTARA_TEST_PILOT_SRC to run this against a local engine');
     return;
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qortara-agy-hook-'));

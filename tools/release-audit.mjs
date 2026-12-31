@@ -65,7 +65,7 @@ const EXPECTED = new Set([
   "tools/skill-kit.mjs",
   "tools/skill-kit.test.mjs"
 ]);
-// Reviewed optional sibling inventory from Antigravity PR #16 + #559/#561 native pilot (43 files).
+// Reviewed optional sibling inventory for the Antigravity edition, including its native pilot (43 files).
 // Presence is structural only, not release admission or host qualification.
 const ANTIGRAVITY = new Set([
   ".github/workflows/antigravity-plugin.yml",
@@ -112,8 +112,8 @@ const ANTIGRAVITY = new Set([
   "tests/antigravity/orchestration-conformance.test.mjs",
   "tests/antigravity/plugin-manifest.test.mjs"
 ]);
-// Reviewed optional sibling inventory: the public OpenAI (ChatGPT + Codex) submission lane, moved from
-// qortara-logic plugin/chatgpt/public at 2679ff8c (25 files). Presence is structural only, not submission approval.
+// Reviewed optional sibling inventory: the public OpenAI (ChatGPT + Codex) submission lane
+// (25 files). Presence is structural only, not submission approval.
 const OPENAI = new Set([
   ".github/workflows/openai-plugin.yml",
   "openai/.gitattributes",

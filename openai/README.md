@@ -9,8 +9,6 @@ The package connects only to the hosted, read-only evaluator at `https://api.qor
 - `0.2.1` (in `plugin.json`) is the resubmission candidate. It describes the hosted tool set without a fixed tool count.
 - `0.2.0` is the reviewed, published version.
 
-This lane was moved from the private engine repository (`plugin/chatgpt/public` at commit `2679ff8c`); every shipped file is byte-identical to that source.
-
 ## Build and verify
 
 Requires Node 24. From the repository root:

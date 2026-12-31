@@ -19,7 +19,7 @@ This document records observed Antigravity plugin capabilities (verified on Anti
 
 ## Native Hook Coverage & Bypass Boundaries
 - `PreToolUse` with `"matcher": "*"` intercepts built-in tools (`run_command`, `write_file`, `edit_file`, `read_file`, `call_mcp_tool`, `invoke_subagent`, `browser_*`).
-- `PostToolUse` receives `toolCall` and `error` (not the full stdout result), so independent outcome observation for Shadow capture requires external provider witness correlation (`pilot_mediator.py`) rather than relying solely on `PostToolUse` or agent self-reports.
+- `PostToolUse` receives `toolCall` and `error` (not the full stdout result), so independent outcome observation for Shadow capture requires external provider witness correlation rather than relying solely on `PostToolUse` or agent self-reports.
 - **Confirmed bypass surfaces:** Direct OS commands executed outside Antigravity's agent tool loop, manual user terminal commands, or unhooked IDE actions bypass Antigravity `hooks.json` unless OS/container isolation is separately enforced by the operator.
 
 ## Authentication & OAuth Notes

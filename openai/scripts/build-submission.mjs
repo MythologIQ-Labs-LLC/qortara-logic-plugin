@@ -1,6 +1,5 @@
 // Build the public OpenAI (ChatGPT + Codex) plugin submission ZIP (remote MCP, no app binding) from openai/.
-// Port of qortara-logic plugin/chatgpt/build_public.py at 2679ff8c (0.2.1 resubmission candidate). It refuses to
-// build if any documented OpenAI public-submission rule is broken
+// It refuses to build if any documented OpenAI public-submission rule is broken
 // (https://developers.openai.com/plugins/deploy/submission and /submission-errors, checked 2026-11-10).
 // Writes one local ZIP. Does not upload, submit or publish anything, and makes no network calls.
 import { createHash } from 'node:crypto';
@@ -18,8 +17,7 @@ export const MCP_URL = 'https://api.qortara.com/mcp';
 export const MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json';
 export const MCP_AUTH = { type: 'oauth', client: { mode: 'dcr' }, baseScopes: ['qortara.mcp.read'] };
 export const SKILLS = new Set(['qortara-orient', 'qortara-govern', 'qortara-deliver', 'qortara-assure', 'qortara-improve']);
-// The reviewed reference inventory. The Python builder took it from the private app-bound package; every entry
-// must have a public edition here, and nothing else may ship.
+// The reviewed reference inventory. Every entry must have a public edition here, and nothing else may ship.
 export const REFERENCES = new Set([
   'branding.md', 'canonical-capability-surface.md', 'evaluator-applicability.md', 'evaluator-audit-verdict.md',
   'evaluator-compliance.md', 'evaluator-evidence-integrity.md', 'evaluator-policy.md', 'evaluator-remediation.md',
@@ -32,8 +30,8 @@ const SUBDIRS = new Set(['skills', 'references', 'assets']);
 export const DISCLAIMER = 'Qortara Logic evaluates the policies, artifacts and evidence you supply. Its results and framework mappings are ' +
   'informational and do not constitute legal advice, an independent audit, regulatory certification, or authorization to act.';
 export const LICENSE_HEAD = 'Qortara Logic Plugin License, version 1.0';
-// Claims the 2026-11-10 legal reviews (C1-C6, C9) found overstated. Matched case-insensitively as whole words against
-// every public text file. The verbatim disclaimer is removed before matching, because it says "an independent audit".
+// Wording this package does not use. Matched case-insensitively as whole words against every public text file.
+// The verbatim disclaimer is removed before matching, because it says "an independent audit".
 export const FORBIDDEN = ['independently', 'independent review', 'plan, check and verify', 'govern ai-assisted delivery', 'executes governed operations',
   'evidence store', 'governed sdlc', 'full sdlc', 'never silently reduce', 'native', 'map work to compliance controls',
   'verify evidence chains', 'within authorized host operations', 'coordinate governed correction', 'shadow spectrum'];

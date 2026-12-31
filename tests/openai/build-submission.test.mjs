@@ -1,5 +1,4 @@
-// Port of qortara-logic tests/test_marketplace_public_builders.py (OpenAI cases), the 0.2.1 baseline from
-// tests/release/test_versioning_policy.py and the symlink/secret refusals from tests/test_public_distribution_sync.py.
+// OpenAI package builder: reproducible output, the 0.2.1 baseline, and every refusal.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
