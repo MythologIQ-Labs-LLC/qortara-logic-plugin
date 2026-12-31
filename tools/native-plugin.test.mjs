@@ -194,6 +194,10 @@ test('native pilot is dormant by default and refusal-only when armed',async()=>{
  for(const result of [{...success,status:2},{...success,error:Error('timeout')},{...success,stdout:Buffer.from('{}')},{...success,stdout:Buffer.from('{"hookSpecificOutput":{"permissionDecision":"allow"}}')},{...success,stderr:Buffer.from('SECRET_CANARY')}]) {
    const out=evaluate(raw,env,()=>result);refused(out);assert.doesNotMatch(JSON.stringify(out),/SECRET_CANARY/);
  }
+ for(const change of [{QORTARA_NATIVE_PILOT_ARMED:'0'},{QORTARA_NATIVE_PILOT_PYTHON:'python3'},{QORTARA_NATIVE_PILOT_SRC:''},{QORTARA_NATIVE_PILOT_PIN:'A'.repeat(64)}])refused(evaluate(raw,{...env,...change},never));
+ for(const change of [{hook_event_name:'PostToolUse'},{session_id:''},{cwd:undefined},{tool_name:7}])refused(evaluate(Buffer.from(JSON.stringify({...JSON.parse(raw),...change})),env,never));
+ refused(evaluate(raw,{QORTARA_NATIVE_PILOT_ARMED:'1'},never));
+ refused(evaluate(Buffer.from([0xff,0xfe]),env,never));
  const cfg=JSON.parse(await read('hooks/hooks.json'));
  assert.deepEqual(cfg.hooks.PreToolUse[1],{matcher:'*',hooks:[{type:'command',command:'node',args:['${CLAUDE_PLUGIN_ROOT}/hooks/native-pilot.mjs'],timeout:15}]});
 });
@@ -213,4 +217,26 @@ test('session start shows which optional checks are in effect, including ones th
   const bad=run(Object.fromEntries(keys.map(k=>[k,'VALUE_CANARY'])));
   assert.match(bad.systemMessage,/file change review setting not recognized \(each native file change needs confirmation\); execution evidence setting not recognized \(off\); completion review setting not recognized \(off\); compaction continuity setting not recognized \(off\)/);
   assert.doesNotMatch(JSON.stringify(bad),/CANARY/);
+});
+
+test('armed pilot passes the engine a short fixed environment and SECURITY.md names all of it',async()=>{
+  const {evaluate}=await import('../hooks/native-pilot.mjs');
+  const {resolve}=await import('node:path');
+  const root=resolve('fixture-root');
+  const pilot={QORTARA_NATIVE_PILOT_ARMED:'1',...Object.fromEntries(['ROOT','GRANT','PYTHON','SRC'].map(k=>['QORTARA_NATIVE_PILOT_'+k,resolve(root,k)])),QORTARA_NATIVE_PILOT_PIN:'a'.repeat(64)};
+  const kept={Path:'bin',PATHEXT:'.EXE',SystemRoot:'windows',SystemDrive:'C:',windir:'windows',ComSpec:'cmd',TEMP:'t',TMP:'t',TMPDIR:'t',LANG:'C.UTF-8',LC_ALL:'C.UTF-8'};
+  const dropped=Object.fromEntries(['ANTHROPIC_API_KEY','AWS_SECRET_ACCESS_KEY','GITHUB_TOKEN','SSH_AUTH_SOCK','HTTPS_PROXY','HOME','GIT_DIR','GIT_SSH_COMMAND','PYTHONHOME','PYTHONSTARTUP','PYTHONPATH','LD_PRELOAD','DYLD_INSERT_LIBRARIES','NODE_OPTIONS','CLAUDE_PROJECT_DIR','CLAUDE_PLUGIN_OPTION_WRITE_REVIEW'].map(k=>[k,'ENV_CANARY']));
+  const raw=Buffer.from(JSON.stringify({hook_event_name:'PreToolUse',session_id:'fixture',cwd:root,tool_name:'Bash'}));
+  let seen;
+  assert.deepEqual(evaluate(raw,{...pilot,...kept,...dropped},(exe,args,options)=>{seen=options;return {status:0,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)};}),{});
+  assert.deepEqual(seen.env,{...kept,PYTHONPATH:pilot.QORTARA_NATIVE_PILOT_SRC,PYTHONSAFEPATH:'1'});
+  assert.equal(seen.cwd,pilot.QORTARA_NATIVE_PILOT_ROOT);
+  assert.equal(seen.timeout,10000);
+  assert.equal(seen.killSignal,'SIGKILL');
+  const security=(await read('SECURITY.md')).replace(/\r\n/g,'\n');
+  const section=security.slice(security.indexOf('### Claude native pilot'));
+  // Windows only: libuv adds these to every child even with an explicit environment.
+  for(const name of [...Object.keys(seen.env),'HOMEDRIVE','HOMEPATH','LOGONSERVER','USERDOMAIN','USERNAME','USERPROFILE'])assert.ok(section.includes('`'+name.toUpperCase()+'`'),name);
+  assert.match(section,/complete raw host event/);
+  assert.match(section,/continues without this check/);
 });

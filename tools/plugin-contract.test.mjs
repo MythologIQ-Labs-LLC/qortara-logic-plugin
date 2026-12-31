@@ -127,3 +127,17 @@ test('checkpoint and delegated workflows spend one shared bounded budget, not a 
     assert.match(agent, /no-hosted-calls or local-only/, role);
   }
 });
+
+test('commands and roles name the shared budget by a path the host resolves, and nothing calls it enforced', async () => {
+  // Claude Code expands CLAUDE_PLUGIN_ROOT in command and agent bodies; a relative path would resolve in the user's project.
+  for (const file of ['commands/governance-checkpoint.md', 'commands/parallel-delivery.md',
+    'agents/delivery-planner.md', 'agents/delivery-implementer.md', 'agents/evidence-reviewer.md']) {
+    const body = await read(file);
+    assert.ok(body.includes('`${CLAUDE_PLUGIN_ROOT}/references/host-repository-bridge.md`'), file);
+    assert.ok(!body.includes('../references/'), file);
+  }
+  assert.match(await read('hooks/session-context.mjs'), /discover the hosted capabilities once per session/);
+  assert.match(await read('references/host-repository-bridge.md'), /instruction-level coordination, not a hard account limit/);
+  assert.match(await read('SECURITY.md'), /hosted call budget[^\n]*guidance to the assistant[^\n]*Nothing in this plugin counts or blocks calls/);
+  assert.match(await read('references/claude-native.md'), /This is guidance, not an enforced limit/);
+});
