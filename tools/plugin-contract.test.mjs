@@ -94,3 +94,36 @@ test('public skill kit uses the current repository preparation tool', async () =
   }
   assert.match(await read('skills/qortara-orient/SKILL.md'), /qortara repository init/);
 });
+
+// These are instruction-contract checks, not measured native-host call counts.
+test('every explicit discovery entrypoint uses the shared authorized session answer', async () => {
+  const bridge = await read('references/host-repository-bridge.md');
+  assert.match(bridge, /Before discovery or invocation, honor explicit local-only or no-hosted-calls instructions/);
+  assert.match(bridge, /reuse the current session's verified capability answer/);
+  assert.match(bridge, /actual invocable schemas/);
+  for (const file of ['commands/governance-checkpoint.md', 'commands/parallel-delivery.md',
+    'agents/delivery-planner.md', 'agents/delivery-implementer.md', 'agents/evidence-reviewer.md',
+    'skills/qortara-orient/SKILL.md', 'skills/qortara-deliver/SKILL.md']) {
+    const body = await read(file);
+    assert.match(body, /host-repository-bridge\.md/, file);
+    assert.match(body, /reuse (?:the |a |that )?(?:verified )?current[- ]session capability answer/i, file);
+    assert.doesNotMatch(body, /Call qortara_capabilities and inspect|call authenticated qortara_capabilities\./, file);
+  }
+});
+
+test('checkpoint and delegated workflows spend one shared bounded budget, not a fresh one per invocation', async () => {
+  const checkpoint = await read('commands/governance-checkpoint.md');
+  assert.match(checkpoint, /local-only or no-hosted-calls/);
+  assert.match(checkpoint, /NOT_EVALUATED/);
+  assert.match(checkpoint, /10 calls.*40.*whole task/);
+  const parallel = await read('commands/parallel-delivery.md');
+  assert.match(parallel, /reserve disjoint call allowances before dispatch/);
+  assert.match(parallel, /lead, planner, implementers and reviewers/);
+  assert.match(parallel, /unknown usage.*stop further hosted calls/i);
+  for (const role of ['delivery-planner', 'delivery-implementer', 'evidence-reviewer']) {
+    const agent = await read('agents/' + role + '.md');
+    assert.match(agent, /assigned remaining allowance/, role);
+    assert.match(agent, /NOT_EVALUATED/, role);
+    assert.match(agent, /no-hosted-calls or local-only/, role);
+  }
+});
